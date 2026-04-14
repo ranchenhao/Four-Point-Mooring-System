@@ -27,46 +27,41 @@ class AngleSensor:
         print(f"传感器数量: {len(self.positions)}")
         print(f"角度噪声标准差: {np.rad2deg(self.std):.2f}°")
     
-    def get_measurements(self, state: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    def get_measurements(self, state: np.ndarray) -> np.ndarray:
         """
-        获取角度测量值
+        获取角度测量值（返回8个角度：每角2个）
         
         参数:
             state: 状态向量 [x, y, θ, vx, vy, ωθ]
             
         返回:
-            horizontal_angles: 水平方位角数组 [rad]
-            vertical_angles: 垂直俯仰角数组 [rad]
+            all_angles: 所有角度数组 [rad] (8个)
         """
         x, y, theta, vx, vy, omega = state
         
         # 获取绳索连接点位置
         connection_points = self._get_connection_points(state)
         
-        horizontal_angles = np.zeros(4)
-        vertical_angles = np.zeros(4)
+        all_angles = np.zeros(8)  # 4个角 × 2个角度（水平和垂直）
         
         for i in range(4):
             # 绳索向量
             dx = self.anchor_positions[i, 0] - connection_points[i, 0]
             dy = self.anchor_positions[i, 1] - connection_points[i, 1]
-            dz = self.anchor_positions[i, 2] - connection_points[i, 2]
+            dz = self.anchor_positions[i, 2] - 0.0  # 船体在水面，z=0
             
-            # 水平方位角
+            # 水平方位角（第2i个）
             true_horizontal = np.arctan2(dy, dx)
+            horizontal_noise = np.random.normal(0, self.std)
+            all_angles[2*i] = true_horizontal + horizontal_noise
             
-            # 垂直俯仰角
+            # 垂直俯仰角（第2i+1个）
             horizontal_distance = np.sqrt(dx**2 + dy**2)
             true_vertical = np.arctan2(dz, horizontal_distance)
-            
-            # 添加测量噪声
-            horizontal_noise = np.random.normal(0, self.std)
             vertical_noise = np.random.normal(0, self.std)
-            
-            horizontal_angles[i] = true_horizontal + horizontal_noise
-            vertical_angles[i] = true_vertical + vertical_noise
+            all_angles[2*i + 1] = true_vertical + vertical_noise
         
-        return horizontal_angles, vertical_angles
+        return all_angles
     
     def get_unit_vectors_from_angles(self, horizontal_angles: np.ndarray, vertical_angles: np.ndarray) -> np.ndarray:
         """
@@ -245,7 +240,7 @@ class AngleSensor:
             # 绳索向量
             dx = self.anchor_positions[i, 0] - connection_points[i, 0]
             dy = self.anchor_positions[i, 1] - connection_points[i, 1]
-            dz = self.anchor_positions[i, 2] - connection_points[i, 2]
+            dz = self.anchor_positions[i, 2] - 0.0  # 船体在水面，z=0
             
             # 水平方位角
             horizontal_angles[i] = np.arctan2(dy, dx)
@@ -261,7 +256,7 @@ class AngleSensorArray:
     
     def __init__(self):
         """初始化角度传感器阵列"""
-        self.sensors = [AngleSensor() for _ in range(4)]  # 每个角一个传感器
+        self.sensor = AngleSensor()  # 只需要一个传感器实例，因为它处理所有4个角的测量
     
     def get_all_measurements(self, state: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
         """
@@ -274,8 +269,8 @@ class AngleSensorArray:
             all_horizontal_angles: 所有水平角度数组
             all_vertical_angles: 所有垂直角度数组
         """
-        # 只使用一个传感器实例获取所有测量
-        return self.sensors[0].get_measurements(state)
+        # 使用单个传感器实例获取所有测量
+        return self.sensor.get_measurements(state)
 
 def test_angle_sensor():
     """测试角度传感器"""

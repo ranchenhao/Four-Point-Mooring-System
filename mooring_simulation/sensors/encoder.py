@@ -212,7 +212,7 @@ class EncoderArray:
     
     def __init__(self):
         """初始化编码器阵列"""
-        self.encoders = [EncoderSensor() for _ in range(4)]  # 4个编码器
+        self.encoder = EncoderSensor()  # 只需要一个编码器实例
     
     def get_all_measurements(self, state: np.ndarray) -> np.ndarray:
         """
@@ -224,8 +224,8 @@ class EncoderArray:
         返回:
             所有绳索长度测量数组
         """
-        # 只使用一个编码器实例获取所有测量
-        return self.encoders[0].get_measurements(state)
+        # 使用单个编码器实例获取所有测量
+        return self.encoder.get_measurements(state)
 
 def test_encoder_sensor():
     """测试编码器传感器"""

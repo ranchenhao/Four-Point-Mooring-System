@@ -139,8 +139,8 @@ class MooringSimulation:
         imu_accel, imu_omega = self.imu_sensor.get_measurements(self.current_state)
         
         # 角度传感器测量
-        h_angles, v_angles = self.angle_sensor_array.get_all_measurements(self.current_state)
-        filtered_angles = self.angle_filter.update_all(h_angles)
+        all_angles = self.angle_sensor_array.get_all_measurements(self.current_state)
+        filtered_angles = self.angle_filter.update_all(all_angles)
         
         # 编码器测量
         rope_lengths = self.encoder_array.get_all_measurements(self.current_state)
