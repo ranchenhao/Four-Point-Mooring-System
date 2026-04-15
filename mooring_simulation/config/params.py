@@ -194,8 +194,8 @@ class SimulationParams:
         self.integrator = 'rk4'    # 'rk4' or 'euler'
         self.rk4_steps = 4         # RK4子步数
         
-        # 初始条件
-        self.initial_state = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])  # [x, y, θ, vx, vy, ωθ]
+        # 初始条件：设置在轨迹起点(转弯半径, 0)，给定初始速度跟踪轨迹
+        self.initial_state = np.array([2.5, 0.0, 0.0, 0.5, 0.0, 0.0])  # [x, y, θ, vx, vy, ωθ]
         
         # 轨迹参数
         self.trajectory_size = 20.0       # 正方形边长 [m]

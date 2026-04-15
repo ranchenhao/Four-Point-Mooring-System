@@ -30,7 +30,6 @@ class MooringSimulation:
     
     def __init__(self):
         """初始化仿真系统"""
-        print("=== 浮体平台三自由度定位控制系统仿真 ===")
         print("初始化仿真模块...")
         
         # 初始化各模块
@@ -51,7 +50,7 @@ class MooringSimulation:
         
         # 控制模块
         self.pid_controller = TripleDOFPIDController()
-        self.force_allocator = WeightedForceAllocator('weighted_pseudo_inverse')
+        self.force_allocator = WeightedForceAllocator('quadratic_programming')
         
         # 数据记录
         self.data_logger = SimulationData()
@@ -96,7 +95,7 @@ class MooringSimulation:
         返回:
             是否继续仿真
         """
-        # 1. 获取目标状态
+        # 1. 获取目标状态（根据时间步获取对应轨迹点）
         target_x, target_y, target_theta = self.trajectory_gen.get_trajectory_point(self.current_time)
         target_state = np.array([target_x, target_y, target_theta, 0.0, 0.0, 0.0])
         
@@ -112,9 +111,9 @@ class MooringSimulation:
         # 5. 张力分配
         rope_tensions = self._force_allocation(control_output)
         
-        # 6. 系统动力学更新
+        # 6. 系统动力学更新（control_output已通过rope_tensions分配，无需再传入）
         disturbances = self.env_disturbance.get_total_disturbance(self.current_time)
-        self.current_state = self._update_dynamics(self.current_state, rope_tensions, disturbances, control_output)
+        self.current_state = self._update_dynamics(self.current_state, rope_tensions, disturbances, np.zeros(3))
         
         # 7. 记录数据
         self._log_data(sensor_data, estimated_state, target_state, control_output, rope_tensions)
@@ -140,7 +139,11 @@ class MooringSimulation:
         
         # 角度传感器测量
         h_angles, v_angles = self.angle_sensor_array.get_all_measurements(self.current_state)
-        filtered_angles = self.angle_filter.update_all(h_angles)
+        # 水平和垂直角度交错排列：[h1, v1, h2, v2, h3, v3, h4, v4]
+        all_angles = np.zeros(8)
+        all_angles[::2] = h_angles  # 水平角度放在偶数索引
+        all_angles[1::2] = v_angles  # 垂直角度放在奇数索引
+        filtered_angles = self.angle_filter.update_all(all_angles)
         
         # 编码器测量
         rope_lengths = self.encoder_array.get_all_measurements(self.current_state)
@@ -198,8 +201,7 @@ class MooringSimulation:
         
         # 张力分配
         rope_tensions, validation = self.force_allocator.allocate(
-            desired_force, desired_moment, current_tensions
-        )
+            desired_force, desired_moment, current_tensions)
         
         # 计算电机转矩（简化模型）
         motor_torques = self._compute_motor_torques(rope_tensions)
@@ -327,13 +329,13 @@ class MooringSimulation:
         # 获取数据
         times = self.data_logger.state_logger.get_column('time')
         
-        # 轨迹数据
-        true_trajectory = self.data_logger.state_logger.get_data_array()[:, [0, 1, 2]]
-        estimated_trajectory = self.data_logger.estimation_logger.get_data_array()[:, [0, 1, 2]]
+        # 轨迹数据（索引1,2,3对应x,y,theta，跳过索引0的time）
+        true_trajectory = self.data_logger.state_logger.get_data_array()[:, [1, 2, 3]]
+        estimated_trajectory = self.data_logger.estimation_logger.get_data_array()[:, [1, 2, 3]]
         target_trajectory = np.array([self.trajectory_gen.get_trajectory_point(t) for t in times])
         
         # 位置误差
-        position_error = self.data_logger.estimation_logger.get_data_array()[:, [6, 7, 8]]
+        position_error = self.data_logger.estimation_logger.get_data_array()[:, [7, 8, 9]]
         
         # 姿态数据
         true_theta = true_trajectory[:, 2]
@@ -341,7 +343,7 @@ class MooringSimulation:
         
         # 绳索张力
         tensions_data = self.data_logger.control_logger.get_data_array()[:, [4, 5, 6, 7]]
-        motor_torques = np.array(self.motor_torques_history).T
+        motor_torques = np.array(self.motor_torques_history).T if self.motor_torques_history and len(self.motor_torques_history) > 0 else np.zeros((4, len(times)))
         
         # PID输出
         pid_outputs = {
@@ -382,7 +384,7 @@ class MooringSimulation:
     def _get_simulation_statistics(self) -> Dict:
         """获取仿真统计信息"""
         # 位置误差统计
-        position_error = self.data_logger.estimation_logger.get_data_array()[:, [6, 7, 8]]
+        position_error = self.data_logger.estimation_logger.get_data_array()[:, [7, 8, 9]]
         position_stats = {
             'mean': np.mean(np.linalg.norm(position_error[:, :2], axis=1)),
             'std': np.std(np.linalg.norm(position_error[:, :2], axis=1)),

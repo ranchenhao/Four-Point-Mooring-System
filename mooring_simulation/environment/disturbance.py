@@ -114,7 +114,7 @@ class EnvironmentDisturbance:
         
         return wave_force
     
-    def get_total_disturbance(self, t: float) -> Tuple[np.ndarray, np.ndarray]:
+    def get_total_disturbance(self, t: float) -> np.ndarray:
         """
         获取总扰动力和力矩
         
@@ -122,8 +122,7 @@ class EnvironmentDisturbance:
             t: 当前时间 [s]
             
         返回:
-            total_force: 总扰动力 [Fx, Fy]
-            total_moment: 总扰动力矩 [Mz]
+            total_disturbance: 总扰动 [Fx, Fy, Mz]
         """
         wind_force, wave_force, current_force = self.update_disturbance(t)
         
@@ -133,6 +132,9 @@ class EnvironmentDisturbance:
         # 扰动力矩（假设作用点在船体中心，力矩为零）
         # 可以根据实际作用点位置计算力矩
         total_moment = 0.0
+        
+        # 返回组合的扰动向量
+        return np.array([total_force[0], total_force[1], total_moment])
         
         return total_force, total_moment
     

@@ -266,11 +266,17 @@ class AngleSensorArray:
             state: 状态向量
             
         返回:
-            all_horizontal_angles: 所有水平角度数组
-            all_vertical_angles: 所有垂直角度数组
+            all_horizontal_angles: 所有水平角度数组 (4个)
+            all_vertical_angles: 所有垂直角度数组 (4个)
         """
         # 使用单个传感器实例获取所有测量
-        return self.sensor.get_measurements(state)
+        all_angles = self.sensor.get_measurements(state)
+        
+        # 分离水平和垂直角度
+        horizontal_angles = all_angles[::2]  # 取偶数索引 (0, 2, 4, 6)
+        vertical_angles = all_angles[1::2]   # 取奇数索引 (1, 3, 5, 7)
+        
+        return horizontal_angles, vertical_angles
 
 def test_angle_sensor():
     """测试角度传感器"""

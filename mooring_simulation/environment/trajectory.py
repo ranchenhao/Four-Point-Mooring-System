@@ -57,24 +57,24 @@ class TrajectoryGenerator:
         base_theta = segment_index * np.pi / 2  # 0°, 90°, 180°, 270°
         
         if segment_time <= self.straight_time:
-            # 直线段
+            # 直线段（圆角矩形的直边）
             progress = segment_time / self.straight_time
             
-            if segment_index == 0:  # 第一条边（右）
-                x = progress * self.size
+            if segment_index == 0:  # 第一条边（右）：从(R,0)到(size-R,0)
+                x = self.turning_radius + progress * (self.size - 2 * self.turning_radius)
                 y = 0.0
                 theta = 0.0
-            elif segment_index == 1:  # 第二条边（上）
+            elif segment_index == 1:  # 第二条边（上）：从(size,R)到(size,size-R)
                 x = self.size
-                y = progress * self.size
+                y = self.turning_radius + progress * (self.size - 2 * self.turning_radius)
                 theta = np.pi / 2
-            elif segment_index == 2:  # 第三条边（左）
-                x = self.size - progress * self.size
+            elif segment_index == 2:  # 第三条边（左）：从(size-R,size)到(R,size)
+                x = self.size - self.turning_radius - progress * (self.size - 2 * self.turning_radius)
                 y = self.size
                 theta = np.pi
-            else:  # 第四条边（下）
+            else:  # 第四条边（下）：从(0,size-R)到(0,R)
                 x = 0.0
-                y = self.size - progress * self.size
+                y = self.size - self.turning_radius - progress * (self.size - 2 * self.turning_radius)
                 theta = 3 * np.pi / 2
                 
         else:
@@ -82,44 +82,48 @@ class TrajectoryGenerator:
             turning_progress = (segment_time - self.straight_time) / self.turning_time
             
             if segment_index == 0:  # 从边1转到边2
-                # 圆心位置
-                center_x = self.size
-                center_y = self.size - self.turning_radius
+                # 圆角矩形：从(size-R, 0)到(size, R)，中心(size-R, R)
+                center_x = self.size - self.turning_radius
+                center_y = self.turning_radius
+                start_angle = -np.pi / 2
                 
-                # 圆弧角度
-                arc_angle = turning_progress * np.pi / 2
-                
-                # 计算位置
-                x = center_x + self.turning_radius * np.cos(-np.pi/2 + arc_angle)
-                y = center_y + self.turning_radius * np.sin(-np.pi/2 + arc_angle)
-                theta = arc_angle
+                angle = start_angle + turning_progress * np.pi / 2
+                x = center_x + self.turning_radius * np.cos(angle)
+                y = center_y + self.turning_radius * np.sin(angle)
+                theta = np.pi/2 + turning_progress * np.pi / 2
                 
             elif segment_index == 1:  # 从边2转到边3
+                # 从(size, size-R)到(size-R, size)，中心(size-R, size-R)
                 center_x = self.size - self.turning_radius
-                center_y = self.size
-                arc_angle = turning_progress * np.pi / 2
+                center_y = self.size - self.turning_radius
+                start_angle = 0
                 
-                x = center_x - self.turning_radius * np.cos(np.pi + arc_angle)
-                y = center_y + self.turning_radius * np.sin(np.pi + arc_angle)
-                theta = np.pi/2 + arc_angle
+                angle = start_angle + turning_progress * np.pi / 2
+                x = center_x + self.turning_radius * np.cos(angle)
+                y = center_y + self.turning_radius * np.sin(angle)
+                theta = np.pi/2 + turning_progress * np.pi / 2
                 
             elif segment_index == 2:  # 从边3转到边4
-                center_x = 0.0
+                # 从(R, size)到(0, size-R)，中心(R, size-R)
+                center_x = self.turning_radius
                 center_y = self.size - self.turning_radius
-                arc_angle = turning_progress * np.pi / 2
+                start_angle = np.pi / 2
                 
-                x = center_x - self.turning_radius * np.cos(3*np.pi/2 - arc_angle)
-                y = center_y - self.turning_radius * np.sin(3*np.pi/2 - arc_angle)
-                theta = np.pi + arc_angle
+                angle = start_angle + turning_progress * np.pi / 2
+                x = center_x + self.turning_radius * np.cos(angle)
+                y = center_y + self.turning_radius * np.sin(angle)
+                theta = np.pi + turning_progress * np.pi / 2
                 
             else:  # 从边4转到边1
+                # 从(0, R)到(R, 0)，中心(R, R)
                 center_x = self.turning_radius
-                center_y = 0.0
-                arc_angle = turning_progress * np.pi / 2
+                center_y = self.turning_radius
+                start_angle = np.pi
                 
-                x = center_x + self.turning_radius * np.cos(np.pi/2 + arc_angle)
-                y = center_y + self.turning_radius * np.sin(np.pi/2 + arc_angle)
-                theta = 3*np.pi/2 + arc_angle
+                angle = start_angle + turning_progress * np.pi / 2
+                x = center_x + self.turning_radius * np.cos(angle)
+                y = center_y + self.turning_radius * np.sin(angle)
+                theta = 3*np.pi/2 + turning_progress * np.pi / 2
         
         return x, y, theta
     
@@ -221,6 +225,60 @@ class TrajectoryGenerator:
         segment_time = t % self.total_segment_time
         
         return segment_time > self.straight_time
+    
+    def get_nearest_point(self, current_x: float, current_y: float, 
+                          look_ahead: float = 2.0) -> Tuple[float, float, float]:
+        """
+        获取距离当前位置最近的轨迹点（带前看机制）
+        
+        参数:
+            current_x: 当前X坐标
+            current_y: 当前Y坐标
+            look_ahead: 前看距离 [m]，沿轨迹前进寻找目标点
+            
+        返回:
+            x, y, theta: 最近轨迹点的位置和姿态
+        """
+        num_samples = 1000
+        times = np.linspace(0, self.total_trajectory_time, num_samples)
+        trajectory = self.get_trajectory_array(times)
+        
+        distances = np.sqrt((trajectory[:, 0] - current_x)**2 + 
+                          (trajectory[:, 1] - current_y)**2)
+        
+        base_idx = np.argmin(distances)
+        
+        if look_ahead > 0 and base_idx < len(times) - 1:
+            for i in range(base_idx + 1, len(times)):
+                if distances[i] >= look_ahead:
+                    return trajectory[i, 0], trajectory[i, 1], trajectory[i, 2]
+        
+        return trajectory[base_idx, 0], trajectory[base_idx, 1], trajectory[base_idx, 2]
+    
+    def get_nearest_point_with_time(self, current_x: float, current_y: float,
+                                    current_time: float) -> Tuple[float, float, float, float]:
+        """
+        获取距离当前位置最近的轨迹点，并返回对应时间
+        
+        参数:
+            current_x: 当前X坐标
+            current_y: 当前Y坐标
+            current_time: 当前时间
+            
+        返回:
+            x, y, theta, t: 最近轨迹点的位置、姿态和时间
+        """
+        num_samples = 1000
+        times = np.linspace(0, self.total_trajectory_time, num_samples)
+        trajectory = self.get_trajectory_array(times)
+        
+        distances = np.sqrt((trajectory[:, 0] - current_x)**2 + 
+                          (trajectory[:, 1] - current_y)**2)
+        
+        min_idx = np.argmin(distances)
+        
+        return (trajectory[min_idx, 0], trajectory[min_idx, 1], 
+                trajectory[min_idx, 2], times[min_idx])
 
 def test_trajectory():
     """测试轨迹生成器"""

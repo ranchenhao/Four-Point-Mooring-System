@@ -77,11 +77,6 @@ class PIDController:
         # 计算各项控制分量
         P = self.kp * error
         
-        # 积分项（抗积分饱和）
-        self.integral += error * dt
-        self.integral = np.clip(self.integral, -self.integral_limit, self.integral_limit)
-        I = self.ki * self.integral
-        
         # 微分项（避免微分突变）
         if dt > 0:
             derivative = (error - self.previous_error) / dt
@@ -89,7 +84,18 @@ class PIDController:
             derivative = 0.0
         D = self.kd * derivative
         
-        # 总输出
+        # 积分项（当前值）
+        I = self.ki * self.integral
+        
+        # 总输出（未限幅）
+        output_unsaturated = P + I + D
+        
+        # 抗积分饱和：只有输出未饱和时才累积积分
+        if -self.output_limit < output_unsaturated < self.output_limit:
+            self.integral += error * dt
+            self.integral = np.clip(self.integral, -self.integral_limit, self.integral_limit)
+            I = self.ki * self.integral
+        
         output = P + I + D
         
         # 限幅

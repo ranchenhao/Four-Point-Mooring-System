@@ -46,34 +46,35 @@ class PseudoInverseAllocator(ForceAllocator):
     
     def _compute_force_matrix(self):
         """计算力影响矩阵"""
-        # 连接点相对于船体中心的位置
+        from config.params import rope_params
+        
         self.lever_arms = self.connection_points
         
-        # 计算力矩阵（4根绳索 -> 3个自由度）
+        rope_directions = []
+        for i in range(4):
+            corner = self.lever_arms[i]
+            anchor = rope_params.anchor_positions[i]
+            rope_dir = anchor[:2] - corner
+            rope_dir = rope_dir / (np.linalg.norm(rope_dir) + 1e-10)
+            rope_directions.append(rope_dir)
+        self.rope_directions = np.array(rope_directions)
+        
         self.force_matrix = np.zeros((3, 4))
         
         for i in range(4):
-            # x方向力
-            self.force_matrix[0, i] = 1.0
+            dir_x = self.rope_directions[i, 0]
+            dir_y = self.rope_directions[i, 1]
             
-            # y方向力
-            self.force_matrix[1, i] = 1.0
+            self.force_matrix[0, i] = dir_x
+            self.force_matrix[1, i] = dir_y
             
-            # 力矩 = r × F
-            # 对于2D情况：M = x*Fy - y*Fx
             r_x = self.lever_arms[i, 0]
             r_y = self.lever_arms[i, 1]
-            
-            # 假设力沿绳索方向，这里简化为垂直方向
-            self.force_matrix[2, i] = r_x - r_y
+            self.force_matrix[2, i] = r_x * dir_y - r_y * dir_x
         
-        # 计算加权伪逆
         W = np.diag(self.weights)
         self.weighted_matrix = self.force_matrix @ W
         self.pseudo_inverse = np.linalg.pinv(self.weighted_matrix)
-        
-        print(f"力矩阵形状: {self.force_matrix.shape}")
-        print(f"伪逆矩阵条件数: {np.linalg.cond(self.weighted_matrix):.2f}")
     
     def allocate(self, desired_force: np.ndarray, desired_moment: float, 
                  current_tensions: np.ndarray = None) -> np.ndarray:
@@ -88,17 +89,11 @@ class PseudoInverseAllocator(ForceAllocator):
         返回:
             绳索张力分配 [T1, T2, T3, T4]
         """
-        # 组合期望力和力矩
         desired_output = np.array([desired_force[0], desired_force[1], desired_moment])
         
-        # 使用伪逆计算基础张力
         base_tensions = self.pseudo_inverse @ desired_output
         
-        # 应用权重
-        weighted_tensions = base_tensions * self.weights
-        
-        # 处理约束条件
-        tensions = self._apply_constraints(weighted_tensions, current_tensions)
+        tensions = self._apply_constraints(base_tensions, current_tensions)
         
         return tensions
     
@@ -143,15 +138,17 @@ class PseudoInverseAllocator(ForceAllocator):
         返回:
             验证结果字典
         """
-        # 计算实际输出
-        actual_force = np.array([np.sum(tensions), np.sum(tensions)])
-        actual_moment = np.sum((self.lever_arms[:, 0] - self.lever_arms[:, 1]) * tensions)
+        actual_fx = np.sum(self.rope_directions[:, 0] * tensions)
+        actual_fy = np.sum(self.rope_directions[:, 1] * tensions)
+        actual_force = np.array([actual_fx, actual_fy])
         
-        # 计算误差
+        lever_x = self.lever_arms[:, 0]
+        lever_y = self.lever_arms[:, 1]
+        actual_moment = np.sum((lever_x * self.rope_directions[:, 1] - lever_y * self.rope_directions[:, 0]) * tensions)
+        
         force_error = np.linalg.norm(actual_force - desired_force)
         moment_error = abs(actual_moment - desired_moment)
         
-        # 检查约束满足情况
         tension_constraints = {
             'min_ok': np.all(tensions >= self.tension_min),
             'max_ok': np.all(tensions <= self.tension_max),
@@ -185,7 +182,68 @@ class QuadraticProgrammingAllocator(ForceAllocator):
         
         self.weights = weights
         
+        self._compute_force_matrix()
+        
+        self._fallback_allocator = PseudoInverseAllocator(self.weights)
+        
         print("二次规划力分配器初始化完成")
+    
+    def _compute_force_matrix(self):
+        """计算力影响矩阵"""
+        from config.params import rope_params
+        
+        self.lever_arms = self.connection_points
+        
+        rope_directions = []
+        for i in range(4):
+            corner = self.lever_arms[i]
+            anchor = rope_params.anchor_positions[i]
+            rope_dir = anchor[:2] - corner
+            rope_dir = rope_dir / (np.linalg.norm(rope_dir) + 1e-10)
+            rope_directions.append(rope_dir)
+        self.rope_directions = np.array(rope_directions)
+        
+        self.force_matrix = np.zeros((3, 4))
+        
+        for i in range(4):
+            dir_x = self.rope_directions[i, 0]
+            dir_y = self.rope_directions[i, 1]
+            
+            self.force_matrix[0, i] = dir_x
+            self.force_matrix[1, i] = dir_y
+            
+            r_x = self.lever_arms[i, 0]
+            r_y = self.lever_arms[i, 1]
+            self.force_matrix[2, i] = r_x * dir_y - r_y * dir_x
+    
+    def validate_allocation(self, tensions: np.ndarray, desired_force: np.ndarray, 
+                           desired_moment: float) -> Dict:
+        """验证分配结果"""
+        actual_fx = np.sum(self.rope_directions[:, 0] * tensions)
+        actual_fy = np.sum(self.rope_directions[:, 1] * tensions)
+        actual_force = np.array([actual_fx, actual_fy])
+        
+        lever_x = self.lever_arms[:, 0]
+        lever_y = self.lever_arms[:, 1]
+        actual_moment = np.sum((lever_x * self.rope_directions[:, 1] - lever_y * self.rope_directions[:, 0]) * tensions)
+        
+        force_error = np.linalg.norm(actual_force - desired_force)
+        moment_error = abs(actual_moment - desired_moment)
+        
+        tension_constraints = {
+            'min_ok': np.all(tensions >= self.tension_min),
+            'max_ok': np.all(tensions <= self.tension_max),
+            'sum_tension': np.sum(tensions)
+        }
+        
+        return {
+            'force_error': force_error,
+            'moment_error': moment_error,
+            'force_mismatch_ratio': force_error / (np.linalg.norm(desired_force) + 1e-6),
+            'moment_mismatch_ratio': moment_error / (abs(desired_moment) + 1e-6),
+            'tensions': tensions,
+            'constraints': tension_constraints
+        }
     
     def allocate(self, desired_force: np.ndarray, desired_moment: float, 
                  current_tensions: np.ndarray = None) -> np.ndarray:
@@ -242,9 +300,7 @@ class QuadraticProgrammingAllocator(ForceAllocator):
     
     def _compute_target_tensions(self, desired_force: np.ndarray, desired_moment: float) -> np.ndarray:
         """计算目标张力"""
-        # 使用伪逆法作为基础解
-        fallback_allocator = PseudoInverseAllocator(self.weights)
-        return fallback_allocator.allocate(desired_force, desired_moment, None)
+        return self._fallback_allocator.allocate(desired_force, desired_moment, None)
 
 class WeightedForceAllocator:
     """加权力分配器"""

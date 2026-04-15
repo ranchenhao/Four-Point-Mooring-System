@@ -213,7 +213,10 @@ class SimulationData:
         
         est_error_x = est_x - true_x
         est_error_y = est_y - true_y
-        est_error_theta = est_theta - true_theta
+        
+        diff = est_theta - true_theta
+        diff = (diff + np.pi) % (2 * np.pi) - np.pi
+        est_error_theta = diff
         
         self.estimation_logger.log_data({
             'time': self.estimation_logger.current_time,
@@ -232,17 +235,47 @@ class SimulationData:
         }, dt)
     
     def save_all_data(self):
-        """保存所有数据"""
-        timestamp = np.datetime64('now').astype(str)
+        import csv
         
-        # 保存各类数据
-        self.state_logger.save_to_csv(self.results_dir / f"state_data_{timestamp}.csv")
-        self.control_logger.save_to_csv(self.results_dir / f"control_data_{timestamp}.csv")
-        self.sensor_logger.save_to_csv(self.results_dir / f"sensor_data_{timestamp}.csv")
-        self.estimation_logger.save_to_csv(self.results_dir / f"estimation_data_{timestamp}.csv")
-        self.energy_logger.save_to_csv(self.results_dir / f"energy_data_{timestamp}.csv")
+        times = self.state_logger.get_column('time')
         
-        print(f"所有数据已保存到 {self.results_dir}")
+        true_x = self.state_logger.get_column('x')
+        true_y = self.state_logger.get_column('y')
+        true_theta = self.state_logger.get_column('theta')
+        
+        est_x = self.estimation_logger.get_column('est_x')
+        est_y = self.estimation_logger.get_column('est_y')
+        est_theta = self.estimation_logger.get_column('est_theta')
+        
+        target_x = []
+        target_y = []
+        target_theta = []
+        from environment.trajectory import TrajectoryGenerator
+        tg = TrajectoryGenerator()
+        for t in times:
+            tx, ty, tth = tg.get_trajectory_point(t)
+            target_x.append(tx)
+            target_y.append(ty)
+            target_theta.append(tth)
+        
+        error_csv_path = self.results_dir / 'pose_error.csv'
+        with open(error_csv_path, 'w', newline='') as f:
+            writer = csv.writer(f)
+            writer.writerow(['time', 'true_x', 'true_y', 'true_theta', 'est_x', 'est_y', 'est_theta', 'target_x', 'target_y', 'target_theta', 'error_x', 'error_y', 'error_theta', 'tracking_error_x', 'tracking_error_y', 'tracking_error_theta'])
+            for i in range(len(times)):
+                ex = est_x[i] - true_x[i]
+                ey = est_y[i] - true_y[i]
+                eth = est_theta[i] - true_theta[i]
+                eth = (eth + np.pi) % (2 * np.pi) - np.pi
+
+                txerr = target_x[i] - true_x[i]
+                tyerr = target_y[i] - true_y[i]
+                ttheta_err = target_theta[i] - true_theta[i]
+                ttheta_err = (ttheta_err + np.pi) % (2 * np.pi) - np.pi
+
+                writer.writerow([times[i], true_x[i], true_y[i], true_theta[i], est_x[i], est_y[i], est_theta[i], target_x[i], target_y[i], target_theta[i], ex, ey, eth, txerr, tyerr, ttheta_err])
+        
+        print(f'位姿误差已保存到 {error_csv_path}')
     
     def get_summary_statistics(self) -> Dict[str, Dict]:
         """获取所有数据的统计摘要"""
@@ -305,7 +338,7 @@ def test_data_logger():
     print(f"X位置统计: {stats}")
     
     # 保存数据
-    logger.save_to_csv("test_data.csv")
+    # logger.save_to_csv("test_data.csv")
     print("测试数据已保存")
 
 if __name__ == "__main__":
