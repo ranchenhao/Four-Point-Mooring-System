@@ -52,23 +52,16 @@ class RopeModel:
         
         return lengths
     
-    def calculate_rope_unit_vectors(self, state: np.ndarray, 
-                                     use_angle_sensor: bool = False,
-                                     filtered_angles: np.ndarray = None) -> np.ndarray:
+    def calculate_rope_unit_vectors(self, state: np.ndarray) -> np.ndarray:
         """
         计算绳索单位向量
         
         参数:
             state: 状态向量
-            use_angle_sensor: 是否使用角度传感器计算单位向量
-            filtered_angles: 滤波后的角度数组 (8元素, [h1,v1,h2,v2,h3,v3,h4,v4])
             
         返回:
             绳索单位向量数组 (4, 3)
         """
-        if use_angle_sensor and filtered_angles is not None:
-            return self._calculate_unit_vectors_from_filtered_angles(filtered_angles)
-        
         x, y, theta, vx, vy, omega = state
         
         connection_points = self._get_connection_points(state)
@@ -105,35 +98,17 @@ class RopeModel:
         
         return unit_vectors
     
-    def get_rope_directions_2d(self, state: np.ndarray = None,
-                                use_angle_sensor: bool = False,
-                                filtered_angles: np.ndarray = None) -> np.ndarray:
+    def get_rope_directions_2d(self, state: np.ndarray = None) -> np.ndarray:
         """
         获取绳索2D方向向量
         
         参数:
-            state: 状态向量 (用于锚点计算模式，当use_angle_sensor=False时需要)
-            use_angle_sensor: 是否使用角度传感器
-            filtered_angles: 滤波后的角度数组 (8元素)
+            state: 状态向量
             
         返回:
             绳索2D方向向量数组 (4, 2)
         """
-        if use_angle_sensor and filtered_angles is not None:
-            horizontal_angles = filtered_angles[::2]
-            vertical_angles = filtered_angles[1::2]
-            
-            directions = np.zeros((4, 2))
-            for i in range(4):
-                cos_h = np.cos(horizontal_angles[i])
-                sin_h = np.sin(horizontal_angles[i])
-                cos_v = np.cos(vertical_angles[i])
-                
-                directions[i, 0] = cos_h * cos_v
-                directions[i, 1] = sin_h * cos_v
-            
-            return directions
-        elif state is not None:
+        if state is not None:
             connection_points = self._get_connection_points(state)
             
             directions = np.zeros((4, 2))
@@ -204,17 +179,13 @@ class RopeModel:
         
         return tensions
     
-    def calculate_forces(self, state: np.ndarray, tensions: np.ndarray,
-                         use_angle_sensor: bool = False,
-                         filtered_angles: np.ndarray = None) -> Tuple[np.ndarray, float]:
+    def calculate_forces(self, state: np.ndarray, tensions: np.ndarray) -> Tuple[np.ndarray, float]:
         """
         计算绳索产生的力和力矩
         
         参数:
             state: 状态向量 [x, y, θ, vx, vy, ωθ]
             tensions: 绳索张力数组
-            use_angle_sensor: 是否使用角度传感器计算单位向量
-            filtered_angles: 滤波后的角度数组 (8元素, [h1,v1,h2,v2,h3,v3,h4,v4])
             
         返回:
             force, moment: 力向量 [Fx, Fy] 和力矩 Mz
@@ -222,8 +193,7 @@ class RopeModel:
         x, y, theta, vx, vy, omega = state
         
         connection_points = self._get_connection_points(state)
-        unit_vectors = self.calculate_rope_unit_vectors(
-            state, use_angle_sensor, filtered_angles)
+        unit_vectors = self.calculate_rope_unit_vectors(state)
         
         # 计算总力
         total_force = np.zeros(2)
