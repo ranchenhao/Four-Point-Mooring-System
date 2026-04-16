@@ -63,19 +63,19 @@ class TrajectoryGenerator:
             if segment_index == 0:  # 第一条边（右）：从(R,0)到(size-R,0)
                 x = self.turning_radius + progress * (self.size - 2 * self.turning_radius)
                 y = 0.0
-                theta = 0.0
+                theta = 0.0  # 船头始终朝右
             elif segment_index == 1:  # 第二条边（上）：从(size,R)到(size,size-R)
                 x = self.size
                 y = self.turning_radius + progress * (self.size - 2 * self.turning_radius)
-                theta = np.pi / 2
+                theta = 0.0  # 船头始终朝右
             elif segment_index == 2:  # 第三条边（左）：从(size-R,size)到(R,size)
                 x = self.size - self.turning_radius - progress * (self.size - 2 * self.turning_radius)
                 y = self.size
-                theta = np.pi
+                theta = 0.0  # 船头始终朝右
             else:  # 第四条边（下）：从(0,size-R)到(0,R)
                 x = 0.0
                 y = self.size - self.turning_radius - progress * (self.size - 2 * self.turning_radius)
-                theta = 3 * np.pi / 2
+                theta = 0.0  # 船头始终朝右
                 
         else:
             # 转弯段
@@ -90,7 +90,7 @@ class TrajectoryGenerator:
                 angle = start_angle + turning_progress * np.pi / 2
                 x = center_x + self.turning_radius * np.cos(angle)
                 y = center_y + self.turning_radius * np.sin(angle)
-                theta = np.pi/2 + turning_progress * np.pi / 2
+                theta = 0.0  # 船头始终朝右
                 
             elif segment_index == 1:  # 从边2转到边3
                 # 从(size, size-R)到(size-R, size)，中心(size-R, size-R)
@@ -101,7 +101,7 @@ class TrajectoryGenerator:
                 angle = start_angle + turning_progress * np.pi / 2
                 x = center_x + self.turning_radius * np.cos(angle)
                 y = center_y + self.turning_radius * np.sin(angle)
-                theta = np.pi/2 + turning_progress * np.pi / 2
+                theta = 0.0  # 船头始终朝右
                 
             elif segment_index == 2:  # 从边3转到边4
                 # 从(R, size)到(0, size-R)，中心(R, size-R)
@@ -112,7 +112,7 @@ class TrajectoryGenerator:
                 angle = start_angle + turning_progress * np.pi / 2
                 x = center_x + self.turning_radius * np.cos(angle)
                 y = center_y + self.turning_radius * np.sin(angle)
-                theta = np.pi + turning_progress * np.pi / 2
+                theta = 0.0  # 船头始终朝右
                 
             else:  # 从边4转到边1
                 # 从(0, R)到(R, 0)，中心(R, R)
@@ -123,7 +123,7 @@ class TrajectoryGenerator:
                 angle = start_angle + turning_progress * np.pi / 2
                 x = center_x + self.turning_radius * np.cos(angle)
                 y = center_y + self.turning_radius * np.sin(angle)
-                theta = 3*np.pi/2 + turning_progress * np.pi / 2
+                theta = 0.0  # 船头始终朝右
         
         return x, y, theta
     

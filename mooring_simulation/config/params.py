@@ -109,7 +109,7 @@ class SensorParams:
     def __init__(self):
         # GPS参数
         self.gps_std = 0.5           # 位置噪声标准差 [m]
-        self.gps_antenna_separation = 5.0  # 双天线间距 [m]
+        self.gps_antenna_separation = 26.9  # 双天线间距（船对角线）[m]
         self.gps_positions = np.array([
             [-self.gps_antenna_separation/2, 0],   # 天线1位置（船体系）
             [self.gps_antenna_separation/2, 0]     # 天线2位置（船体系）
