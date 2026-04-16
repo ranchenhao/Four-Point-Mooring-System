@@ -207,6 +207,9 @@ class SimulationParams:
         self.wind_force_std = 100.0      # 风力标准差 [N]
         self.wave_force_std = 50.0       # 波浪力标准差 [N]
         self.current_force_std = 30.0     # 水流力标准差 [N]
+        
+        # 绳索单位向量计算方式
+        self.use_angle_sensor_for_rope = True  # 是否使用角度传感器计算绳索单位向量
 
 # ============================================================================
 # UKF参数

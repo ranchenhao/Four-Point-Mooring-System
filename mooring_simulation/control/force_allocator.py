@@ -5,60 +5,94 @@
 
 import numpy as np
 from typing import Tuple, Dict
-from config.params import vessel_params, rope_params, controller_params
+from config.params import vessel_params, rope_params
 
 class ForceAllocator:
     """力分配器基类"""
     
-    def __init__(self):
+    def __init__(self, rope_model=None):
         """初始化力分配器"""
-        # 船体连接点
-        self.connection_points = vessel_params.corners
+        self.rope_model = rope_model
         
-        # 最大最小张力
-        self.tension_min = rope_params.min_tension
-        self.tension_max = rope_params.max_tension
+        if rope_model is not None:
+            from config.params import vessel_params, rope_params
+            self.connection_points = vessel_params.corners
+            self.tension_min = rope_params.min_tension
+            self.tension_max = rope_params.max_tension
+            self._compute_force_matrix()
+        else:
+            from config.params import vessel_params, rope_params
+            self.connection_points = vessel_params.corners
+            self.tension_min = rope_params.min_tension
+            self.tension_max = rope_params.max_tension
         
         print("力分配器初始化完成")
+    
+    def _update_rope_directions_from_angles(self, filtered_angles: np.ndarray):
+        """从角度传感器数据更新绳索方向"""
+        horizontal_angles = filtered_angles[::2]  # [h0,h1,h2,h3]
+        vertical_angles = filtered_angles[1::2]    # [v0,v1,v2,v3]
+        
+        self.rope_directions = np.zeros((4, 2))
+        for i in range(4):
+            cos_h = np.cos(horizontal_angles[i])
+            sin_h = np.sin(horizontal_angles[i])
+            cos_v = np.cos(vertical_angles[i])
+            
+            self.rope_directions[i, 0] = cos_h * cos_v
+            self.rope_directions[i, 1] = sin_h * cos_v
+        
+        self._recompute_force_matrix()
+    
+    def _recompute_force_matrix(self):
+        """重新计算力影响矩阵（供子类重写）"""
+        pass
 
 class PseudoInverseAllocator(ForceAllocator):
     """伪逆法力分配器"""
     
-    def __init__(self, weights: np.ndarray = None):
+    def __init__(self, weights: np.ndarray = None, rope_model=None):
         """
         初始化伪逆法力分配器
         
         参数:
             weights: 绳索权重数组
+            rope_model: 绳索模型实例（可选）
         """
-        super().__init__()
+        self.rope_model = rope_model
+        self.connection_points = vessel_params.corners
+        self.tension_min = rope_params.min_tension
+        self.tension_max = rope_params.max_tension
         
         if weights is None:
             weights = np.ones(4)
         
-        self.weights = weights / np.sum(weights)  # 归一化权重
+        self.weights = weights / np.sum(weights)
         self.method = 'pseudo_inverse'
         
-        # 计算力影响矩阵
         self._compute_force_matrix()
         
         print("伪逆法力分配器初始化完成")
     
     def _compute_force_matrix(self):
         """计算力影响矩阵"""
-        from config.params import rope_params
+        if self.rope_model is not None:
+            directions_2d = self.rope_model.get_rope_directions_2d(
+                use_angle_sensor=False, filtered_angles=None
+            )
+            self.rope_directions = directions_2d
+        else:
+            from config.params import rope_params
+            rope_directions = []
+            for i in range(4):
+                corner = self.connection_points[i]
+                anchor = rope_params.anchor_positions[i]
+                rope_dir = anchor[:2] - corner
+                rope_dir = rope_dir / (np.linalg.norm(rope_dir) + 1e-10)
+                rope_directions.append(rope_dir)
+            self.rope_directions = np.array(rope_directions)
         
         self.lever_arms = self.connection_points
-        
-        rope_directions = []
-        for i in range(4):
-            corner = self.lever_arms[i]
-            anchor = rope_params.anchor_positions[i]
-            rope_dir = anchor[:2] - corner
-            rope_dir = rope_dir / (np.linalg.norm(rope_dir) + 1e-10)
-            rope_directions.append(rope_dir)
-        self.rope_directions = np.array(rope_directions)
-        
         self.force_matrix = np.zeros((3, 4))
         
         for i in range(4):
@@ -96,6 +130,26 @@ class PseudoInverseAllocator(ForceAllocator):
         tensions = self._apply_constraints(base_tensions, current_tensions)
         
         return tensions
+    
+    def _recompute_force_matrix(self):
+        """重新计算力影响矩阵"""
+        self.lever_arms = self.connection_points
+        self.force_matrix = np.zeros((3, 4))
+        
+        for i in range(4):
+            dir_x = self.rope_directions[i, 0]
+            dir_y = self.rope_directions[i, 1]
+            
+            self.force_matrix[0, i] = dir_x
+            self.force_matrix[1, i] = dir_y
+            
+            r_x = self.lever_arms[i, 0]
+            r_y = self.lever_arms[i, 1]
+            self.force_matrix[2, i] = r_x * dir_y - r_y * dir_x
+        
+        W = np.diag(self.weights)
+        self.weighted_matrix = self.force_matrix @ W
+        self.pseudo_inverse = np.linalg.pinv(self.weighted_matrix)
     
     def _apply_constraints(self, tensions: np.ndarray, current_tensions: np.ndarray = None) -> np.ndarray:
         """
@@ -167,14 +221,18 @@ class PseudoInverseAllocator(ForceAllocator):
 class QuadraticProgrammingAllocator(ForceAllocator):
     """二次规划力分配器"""
     
-    def __init__(self, weights: np.ndarray = None):
+    def __init__(self, weights: np.ndarray = None, rope_model=None):
         """
         初始化二次规划力分配器
         
         参数:
             weights: 绳索权重数组
+            rope_model: 绳索模型实例（可选）
         """
-        super().__init__()
+        self.rope_model = rope_model
+        self.connection_points = vessel_params.corners
+        self.tension_min = rope_params.min_tension
+        self.tension_max = rope_params.max_tension
         self.method = 'quadratic_programming'
         
         if weights is None:
@@ -184,25 +242,45 @@ class QuadraticProgrammingAllocator(ForceAllocator):
         
         self._compute_force_matrix()
         
-        self._fallback_allocator = PseudoInverseAllocator(self.weights)
+        self._fallback_allocator = PseudoInverseAllocator(self.weights, rope_model)
         
         print("二次规划力分配器初始化完成")
     
     def _compute_force_matrix(self):
         """计算力影响矩阵"""
-        from config.params import rope_params
+        if self.rope_model is not None:
+            directions_2d = self.rope_model.get_rope_directions_2d(
+                use_angle_sensor=False, filtered_angles=None
+            )
+            self.rope_directions = directions_2d
+        else:
+            from config.params import rope_params
+            rope_directions = []
+            for i in range(4):
+                corner = self.connection_points[i]
+                anchor = rope_params.anchor_positions[i]
+                rope_dir = anchor[:2] - corner
+                rope_dir = rope_dir / (np.linalg.norm(rope_dir) + 1e-10)
+                rope_directions.append(rope_dir)
+            self.rope_directions = np.array(rope_directions)
         
         self.lever_arms = self.connection_points
+        self.force_matrix = np.zeros((3, 4))
         
-        rope_directions = []
         for i in range(4):
-            corner = self.lever_arms[i]
-            anchor = rope_params.anchor_positions[i]
-            rope_dir = anchor[:2] - corner
-            rope_dir = rope_dir / (np.linalg.norm(rope_dir) + 1e-10)
-            rope_directions.append(rope_dir)
-        self.rope_directions = np.array(rope_directions)
-        
+            dir_x = self.rope_directions[i, 0]
+            dir_y = self.rope_directions[i, 1]
+            
+            self.force_matrix[0, i] = dir_x
+            self.force_matrix[1, i] = dir_y
+            
+            r_x = self.lever_arms[i, 0]
+            r_y = self.lever_arms[i, 1]
+            self.force_matrix[2, i] = r_x * dir_y - r_y * dir_x
+    
+    def _recompute_force_matrix(self):
+        """重新计算力影响矩阵"""
+        self.lever_arms = self.connection_points
         self.force_matrix = np.zeros((3, 4))
         
         for i in range(4):
@@ -246,7 +324,9 @@ class QuadraticProgrammingAllocator(ForceAllocator):
         }
     
     def allocate(self, desired_force: np.ndarray, desired_moment: float, 
-                 current_tensions: np.ndarray = None) -> np.ndarray:
+                 current_tensions: np.ndarray = None,
+                 use_angle_sensor: bool = False,
+                 filtered_angles: np.ndarray = None) -> np.ndarray:
         """
         使用二次规划分配力到绳索
         
@@ -254,15 +334,20 @@ class QuadraticProgrammingAllocator(ForceAllocator):
             desired_force: 期望合力 [Fx, Fy]
             desired_moment: 期望力矩 Mz
             current_tensions: 当前绳索张力
+            use_angle_sensor: 是否使用角度传感器计算绳索方向
+            filtered_angles: 滤波后的角度数组 (8元素)
             
         返回:
             绳索张力分配 [T1, T2, T3, T4]
         """
+        if use_angle_sensor and filtered_angles is not None:
+            self._update_rope_directions_from_angles(filtered_angles)
+        
         try:
             import scipy.optimize as opt
         except ImportError:
             print("警告：未安装scipy，回退到伪逆法")
-            fallback_allocator = PseudoInverseAllocator(self.weights)
+            fallback_allocator = PseudoInverseAllocator(self.weights, self.rope_model)
             return fallback_allocator.allocate(desired_force, desired_moment, current_tensions)
         
         # 目标函数最小化
@@ -305,28 +390,31 @@ class QuadraticProgrammingAllocator(ForceAllocator):
 class WeightedForceAllocator:
     """加权力分配器"""
     
-    def __init__(self, method: str = 'weighted_pseudo_inverse', weights: np.ndarray = None):
+    def __init__(self, method: str = 'weighted_pseudo_inverse', weights: np.ndarray = None, rope_model=None):
         """
         初始化加权力分配器
         
         参数:
             method: 分配方法 ('weighted_pseudo_inverse' 或 'quadratic_programming')
             weights: 绳索权重
+            rope_model: 绳索模型实例（可选）
         """
         self.method = method
         self.method_name = method
         
         if method == 'weighted_pseudo_inverse':
-            self.allocator = PseudoInverseAllocator(weights)
+            self.allocator = PseudoInverseAllocator(weights, rope_model)
         elif method == 'quadratic_programming':
-            self.allocator = QuadraticProgrammingAllocator(weights)
+            self.allocator = QuadraticProgrammingAllocator(weights, rope_model)
         else:
             raise ValueError(f"不支持的分配方法: {method}")
         
         print(f"加权力分配器初始化完成，方法: {method}")
     
     def allocate(self, desired_force: np.ndarray, desired_moment: float, 
-                 current_tensions: np.ndarray = None) -> Tuple[np.ndarray, Dict]:
+                 current_tensions: np.ndarray = None,
+                 use_angle_sensor: bool = False,
+                 filtered_angles: np.ndarray = None) -> Tuple[np.ndarray, Dict]:
         """
         分配力到绳索
         
@@ -334,13 +422,18 @@ class WeightedForceAllocator:
             desired_force: 期望合力 [Fx, Fy]
             desired_moment: 期望力矩 Mz
             current_tensions: 当前绳索张力
+            use_angle_sensor: 是否使用角度传感器计算绳索方向
+            filtered_angles: 滤波后的角度数组 (8元素)
             
         返回:
             tensions: 绳索张力分配
             validation: 验证结果
         """
         # 调用底层分配器
-        tensions = self.allocator.allocate(desired_force, desired_moment, current_tensions)
+        tensions = self.allocator.allocate(
+            desired_force, desired_moment, current_tensions,
+            use_angle_sensor, filtered_angles
+        )
         
         # 验证结果
         validation = self.allocator.validate_allocation(tensions, desired_force, desired_moment)

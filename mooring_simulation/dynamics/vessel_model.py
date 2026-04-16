@@ -105,9 +105,7 @@ class VesselDynamics:
         total_damping = damping_linear + damping_quadratic + damping_directional
         
         # 3. 绳索张力和力矩
-        rope_force, rope_moment = self.rope_model.calculate_forces(
-            state, rope_tensions
-        )
+        rope_force, rope_moment = self.rope_model.calculate_forces(state, rope_tensions)
         
         # 4. 姿态阻尼力矩
         damping_moment = -self.c_theta * omega
@@ -146,7 +144,6 @@ class VesselDynamics:
         返回:
             更新后的状态
         """
-        # RK4积分
         k1 = dt * self.state_derivative(state, rope_tensions, disturbances, control_input)
         k2 = dt * self.state_derivative(state + k1/2, rope_tensions, disturbances, control_input)
         k3 = dt * self.state_derivative(state + k2/2, rope_tensions, disturbances, control_input)

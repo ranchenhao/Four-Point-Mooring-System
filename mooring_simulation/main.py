@@ -50,7 +50,7 @@ class MooringSimulation:
         
         # 控制模块
         self.pid_controller = TripleDOFPIDController()
-        self.force_allocator = WeightedForceAllocator('quadratic_programming')
+        self.force_allocator = WeightedForceAllocator('quadratic_programming', rope_model=self.rope_model)
         
         # 数据记录
         self.data_logger = SimulationData()
@@ -108,12 +108,17 @@ class MooringSimulation:
         # 4. 控制计算
         control_output, control_components = self._compute_control(estimated_state, target_state)
         
-        # 5. 张力分配
-        rope_tensions = self._force_allocation(control_output)
+        # 5. 张力分配（使用角度传感器）
+        use_angle = simulation_params.use_angle_sensor_for_rope
+        rope_tensions = self._force_allocation(
+            control_output, use_angle, sensor_data['filtered_angles']
+        )
         
-        # 6. 系统动力学更新（control_output已通过rope_tensions分配，无需再传入）
+        # 6. 系统动力学更新（静态锚点，不使用角度传感器）
         disturbances = self.env_disturbance.get_total_disturbance(self.current_time)
-        self.current_state = self._update_dynamics(self.current_state, rope_tensions, disturbances, np.zeros(3))
+        self.current_state = self._update_dynamics(
+            self.current_state, rope_tensions, disturbances, np.zeros(3)
+        )
         
         # 7. 记录数据
         self._log_data(sensor_data, estimated_state, target_state, control_output, rope_tensions)
@@ -190,7 +195,9 @@ class MooringSimulation:
         
         return control_output, components
     
-    def _force_allocation(self, control_output: np.ndarray) -> np.ndarray:
+    def _force_allocation(self, control_output: np.ndarray,
+                        use_angle_sensor: bool = False,
+                        filtered_angles: np.ndarray = None) -> np.ndarray:
         """力分配到绳索"""
         # 分配力到绳索
         desired_force = control_output[:2]
@@ -201,7 +208,9 @@ class MooringSimulation:
         
         # 张力分配
         rope_tensions, validation = self.force_allocator.allocate(
-            desired_force, desired_moment, current_tensions)
+            desired_force, desired_moment, current_tensions,
+            use_angle_sensor, filtered_angles
+        )
         
         # 计算电机转矩（简化模型）
         motor_torques = self._compute_motor_torques(rope_tensions)
