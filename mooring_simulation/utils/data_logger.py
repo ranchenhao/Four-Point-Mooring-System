@@ -171,6 +171,8 @@ class SimulationData:
         self.estimation_logger = DataLogger(['time', 'est_x', 'est_y', 'est_theta', 'est_vx', 'est_vy', 'est_omega', 'est_error_x', 'est_error_y', 'est_error_theta'])
         self.energy_logger = DataLogger(['time', 'kinetic_energy', 'potential_energy', 'total_energy'])
         
+        self.motor_torques = []
+        
         print(f"仿真数据管理器初始化完成，结果目录: {self.results_dir}")
     
     def log_state(self, state: np.ndarray, dt: float):
@@ -234,6 +236,10 @@ class SimulationData:
             'total_energy': energy_dict.get('total', 0.0)
         }, dt)
     
+    def log_motor_torques(self, motor_torques: np.ndarray, dt: float):
+        """记录电机力矩数据"""
+        self.motor_torques.append(motor_torques.tolist())
+    
     def save_all_data(self):
         import csv
         
@@ -258,10 +264,30 @@ class SimulationData:
             target_y.append(ty)
             target_theta.append(tth)
         
-        error_csv_path = self.results_dir / 'pose_error.csv'
-        with open(error_csv_path, 'w', newline='') as f:
+        fx = self.control_logger.get_column('fx')
+        fy = self.control_logger.get_column('fy')
+        mz = self.control_logger.get_column('mz')
+        rope_tensions = np.array([
+            self.control_logger.get_column('rope_tension_1'),
+            self.control_logger.get_column('rope_tension_2'),
+            self.control_logger.get_column('rope_tension_3'),
+            self.control_logger.get_column('rope_tension_4')
+        ])
+
+        log_csv_path = self.results_dir / 'simulation_log.csv'
+        with open(log_csv_path, 'w', newline='') as f:
             writer = csv.writer(f)
-            writer.writerow(['time', 'true_x', 'true_y', 'true_theta', 'est_x', 'est_y', 'est_theta', 'target_x', 'target_y', 'target_theta', 'error_x', 'error_y', 'error_theta', 'tracking_error_x', 'tracking_error_y', 'tracking_error_theta'])
+            writer.writerow([
+                'time',
+                'true_x', 'true_y', 'true_theta',
+                'est_x', 'est_y', 'est_theta',
+                'target_x', 'target_y', 'target_theta',
+                'control_fx', 'control_fy', 'control_mz',
+                'rope_tension_1', 'rope_tension_2', 'rope_tension_3', 'rope_tension_4',
+                'motor_torque_1', 'motor_torque_2', 'motor_torque_3', 'motor_torque_4',
+                'error_x', 'error_y', 'error_theta',
+                'tracking_error_x', 'tracking_error_y', 'tracking_error_theta'
+            ])
             for i in range(len(times)):
                 ex = est_x[i] - true_x[i]
                 ey = est_y[i] - true_y[i]
@@ -273,9 +299,21 @@ class SimulationData:
                 ttheta_err = target_theta[i] - true_theta[i]
                 ttheta_err = (ttheta_err + np.pi) % (2 * np.pi) - np.pi
 
-                writer.writerow([times[i], true_x[i], true_y[i], true_theta[i], est_x[i], est_y[i], est_theta[i], target_x[i], target_y[i], target_theta[i], ex, ey, eth, txerr, tyerr, ttheta_err])
+                motor_torques_i = self.motor_torques[i] if i < len(self.motor_torques) else [0, 0, 0, 0]
+
+                writer.writerow([
+                    times[i],
+                    true_x[i], true_y[i], true_theta[i],
+                    est_x[i], est_y[i], est_theta[i],
+                    target_x[i], target_y[i], target_theta[i],
+                    fx[i], fy[i], mz[i],
+                    rope_tensions[0][i], rope_tensions[1][i], rope_tensions[2][i], rope_tensions[3][i],
+                    motor_torques_i[0], motor_torques_i[1], motor_torques_i[2], motor_torques_i[3],
+                    ex, ey, eth,
+                    txerr, tyerr, ttheta_err
+                ])
         
-        print(f'位姿误差已保存到 {error_csv_path}')
+        print(f'综合数据已保存到 {log_csv_path}')
     
     def get_summary_statistics(self) -> Dict[str, Dict]:
         """获取所有数据的统计摘要"""

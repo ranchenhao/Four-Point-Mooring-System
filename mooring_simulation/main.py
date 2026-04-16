@@ -282,6 +282,10 @@ class MooringSimulation:
         # 记录能量数据
         energy = self.vessel_dynamics.get_energy(self.current_state)
         self.data_logger.log_energy(energy, simulation_params.dt)
+        
+        # 记录电机力矩数据
+        if self.motor_torques_history:
+            self.data_logger.log_motor_torques(self.motor_torques_history[-1], simulation_params.dt)
     
     def run_simulation(self) -> Dict:
         """运行完整仿真"""
