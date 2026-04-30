@@ -4,7 +4,7 @@
 """
 
 import numpy as np
-from typing import Tuple, List
+from typing import Tuple, List, Dict
 from ..utils.rotation import rotation_matrix_2d
 
 class RopeModel:

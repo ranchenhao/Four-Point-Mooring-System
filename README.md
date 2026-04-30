@@ -46,7 +46,57 @@ pip install numpy scipy matplotlib websockets pymodbus flask
 
 ### 启动系统
 
-#### 1. 启动仿真服务器
+#### Windows/WSL环境 (推荐)
+
+1. **一键启动** (最简单):
+   ```
+   双击运行: scripts\quick_start.bat
+   ```
+   或者在命令提示符中:
+   ```cmd
+   scripts\quick_start.bat
+   ```
+
+2. **详细启动** (带日志):
+   ```cmd
+   scripts\start_server.bat
+   ```
+
+3. **停止服务**:
+   ```cmd
+   scripts\stop_server.bat
+   ```
+
+4. **网络诊断** (如果遇到连接问题):
+   ```cmd
+   scripts\diagnose_network.bat
+   ```
+
+启动后，在Windows浏览器中访问: `http://localhost:8000`
+
+#### Linux/WSL环境
+
+1. **一键启动**:
+   ```bash
+   bash scripts/start_server.sh
+   ```
+
+2. **停止服务**:
+   ```bash
+   # 按 Ctrl+C 或运行
+   pkill -f "start_server.sh"
+   ```
+
+3. **网络诊断**:
+   ```bash
+   bash scripts/diagnose_network.sh
+   ```
+
+启动后，在浏览器中访问: `http://localhost:8000`
+
+#### 手动启动 (逐模块)
+
+**1. 启动仿真服务器:**
 
 ```bash
 cd simulation
@@ -55,7 +105,7 @@ python main.py
 
 仿真服务器将在ModbusTCP端口502上运行。
 
-#### 2. 启动交互服务器
+**2. 启动交互服务器:**
 
 ```bash
 cd interaction/server
@@ -64,7 +114,16 @@ python main.py
 
 交互服务器将在以下地址运行：
 - WebSocket服务器: `ws://localhost:8765`
-- Web UI: `http://localhost:8765`
+- Web UI HTTP服务器: `http://localhost:8000`
+
+**3. 访问Web界面:**
+
+```bash
+cd interaction/client
+python -m http.server 8000
+```
+
+然后在浏览器中访问: `http://localhost:8000`
 
 ### 测试控制模块
 

@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>船舶定位控制系统</title>
+    <link rel="stylesheet" href="static/style.css?v=3">
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧控制面板 -->
+        <div class="control-panel">
+            <h2>控制面板</h2>
+            
+            <!-- 启停按钮 -->
+            <div class="control-group">
+                <button id="startStopBtn" class="btn btn-primary">启动系统</button>
+            </div>
+            
+            <!-- 模式切换 -->
+            <div class="control-group">
+                <button id="modeBtn" class="btn btn-secondary">切换到自动模式</button>
+            </div>
+            
+            <!-- 目标速度设置 -->
+            <div class="control-group">
+                <label>目标速度:</label>
+                <div class="input-group">
+                    <input type="number" id="targetVelocity" min="0" max="2" step="0.1" value="0.5">
+                    <button id="setVelocityBtn" class="btn btn-success">设置</button>
+                </div>
+                <div id="velocityError" class="error-message"></div>
+            </div>
+            
+            <!-- 路径文件选择 -->
+            <div class="control-group">
+                <label>路径文件:</label>
+                <div class="input-group">
+                    <input type="file" id="pathFile" accept=".txt">
+                    <button id="loadPathBtn" class="btn btn-info">加载路径</button>
+                </div>
+                <div id="pathFileName" class="file-name"></div>
+            </div>
+            
+            <!-- 二轴摇杆 (XY方向) -->
+            <div class="control-group">
+                <label>XY方向控制:</label>
+                <div id="joystick2D" class="joystick-2d">
+                    <div id="joystick2DHandle" class="joystick-handle"></div>
+                </div>
+                <div class="joystick-values">
+                    X: <span id="joystick2DX">0.00</span> 
+                    Y: <span id="joystick2DY">0.00</span>
+                </div>
+            </div>
+            
+            <!-- 单轴摇杆 (旋转控制) -->
+            <div class="control-group">
+                <label>旋转控制:</label>
+                <div id="joystick1D" class="joystick-1d">
+                    <div id="joystick1DHandle" class="joystick-handle"></div>
+                </div>
+                <div class="joystick-values">
+                    Rot: <span id="joystick1DX">0.00</span>
+                </div>
+            </div>
+            
+            <!-- 参数更新 -->
+            <div class="control-group">
+                <label>参数更新:</label>
+                <select id="paramSelect" class="param-select">
+                    <option value="pid_x_kp">PID_X_KP</option>
+                    <option value="pid_x_ki">PID_X_KI</option>
+                    <option value="pid_x_kd">PID_X_KD</option>
+                    <option value="pid_y_kp">PID_Y_KP</option>
+                    <option value="pid_y_ki">PID_Y_KI</option>
+                    <option value="pid_y_kd">PID_Y_KD</option>
+                    <option value="pid_theta_kp">PID_THETA_KP</option>
+                    <option value="pid_theta_ki">PID_THETA_KI</option>
+                    <option value="pid_theta_kd">PID_THETA_KD</option>
+                    <option value="motor_max_torque">MOTOR_MAX_TORQUE</option>
+                    <option value="motor_max_speed">MOTOR_MAX_SPEED</option>
+                </select>
+                <div class="input-group">
+                    <input type="number" id="paramValue" step="0.01">
+                    <button id="updateParamBtn" class="btn btn-warning">更新</button>
+                </div>
+                <div id="paramError" class="error-message"></div>
+            </div>
+            
+            <!-- 获取系统状态 -->
+            <div class="control-group">
+                <button id="getStatusBtn" class="btn btn-secondary">获取系统状态</button>
+            </div>
+            
+            <!-- 连接状态 -->
+            <div class="status-indicator">
+                <span id="connectionStatus" class="status-dot status-disconnected"></span>
+                <span id="connectionText">未连接</span>
+            </div>
+        </div>
+        
+        <!-- 中间可视化面板 -->
+        <div class="visualization-panel">
+            <h2>实时可视化</h2>
+            <div class="chart-container">
+                <canvas id="vesselChart"></canvas>
+            </div>
+            
+            <!-- 图例 -->
+            <div class="legend">
+                <div class="legend-item">
+                    <span class="legend-color" style="background: #4CAF50;"></span>
+                    <span>锚点</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color" style="background: #2196F3;"></span>
+                    <span>船舶</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color" style="background: #FF5722;"></span>
+                    <span>缆绳</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color" style="background: #9C27B0; border-style: dashed;"></span>
+                    <span>目标轨迹</span>
+                </div>
+                <div class="legend-item">
+                    <span class="legend-color" style="background: #607D8B;"></span>
+                    <span>当前轨迹</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 右侧数据面板 -->
+        <div class="data-panel">
+            <h2>实时数据</h2>
+            
+            <!-- 系统状态 -->
+            <div class="data-section">
+                <h3>系统状态</h3>
+                <div class="data-row">
+                    <span>运行状态:</span>
+                    <span id="systemRunning">停止</span>
+                </div>
+                <div class="data-row">
+                    <span>控制模式:</span>
+                    <span id="systemMode">手动</span>
+                </div>
+            </div>
+            
+            <!-- 船舶状态 -->
+            <div class="data-section">
+                <h3>船舶状态</h3>
+                <div class="data-row">
+                    <span>位置 X:</span>
+                    <span id="vesselX">0.00</span>
+                </div>
+                <div class="data-row">
+                    <span>位置 Y:</span>
+                    <span id="vesselY">0.00</span>
+                </div>
+                <div class="data-row">
+                    <span>航向角:</span>
+                    <span id="vesselTheta">0.00</span>
+                </div>
+                <div class="data-row">
+                    <span>速度 VX:</span>
+                    <span id="vesselVX">0.00</span>
+                </div>
+                <div class="data-row">
+                    <span>速度 VY:</span>
+                    <span id="vesselVY">0.00</span>
+                </div>
+                <div class="data-row">
+                    <span>角速度:</span>
+                    <span id="vesselOmega">0.00</span>
+                </div>
+            </div>
+            
+            <!-- 锚点位置 -->
+            <div class="data-section">
+                <h3>锚点位置</h3>
+                <div class="data-row">
+                    <span>锚点1:</span>
+                    <span id="anchor1">(-75.00, -75.00)</span>
+                </div>
+                <div class="data-row">
+                    <span>锚点2:</span>
+                    <span id="anchor2">(75.00, -75.00)</span>
+                </div>
+                <div class="data-row">
+                    <span>锚点3:</span>
+                    <span id="anchor3">(-75.00, 75.00)</span>
+                </div>
+                <div class="data-row">
+                    <span>锚点4:</span>
+                    <span id="anchor4">(75.00, 75.00)</span>
+                </div>
+            </div>
+            
+            <!-- 电机状态 -->
+            <div class="data-section">
+                <h3>电机状态</h3>
+                <div class="data-row">
+                    <span>电机1扭矩:</span>
+                    <span id="motor1Torque">0.00</span>
+                </div>
+                <div class="data-row">
+                    <span>电机2扭矩:</span>
+                    <span id="motor2Torque">0.00</span>
+                </div>
+                <div class="data-row">
+                    <span>电机3扭矩:</span>
+                    <span id="motor3Torque">0.00</span>
+                </div>
+                <div class="data-row">
+                    <span>电机4扭矩:</span>
+                    <span id="motor4Torque">0.00</span>
+                </div>
+            </div>
+            
+            <!-- 缆绳张力 -->
+            <div class="data-section">
+                <h3>缆绳张力</h3>
+                <div class="data-row">
+                    <span>缆绳1张力:</span>
+                    <span id="rope1Tension">0.00</span>
+                </div>
+                <div class="data-row">
+                    <span>缆绳2张力:</span>
+                    <span id="rope2Tension">0.00</span>
+                </div>
+                <div class="data-row">
+                    <span>缆绳3张力:</span>
+                    <span id="rope3Tension">0.00</span>
+                </div>
+                <div class="data-row">
+                    <span>缆绳4张力:</span>
+                    <span id="rope4Tension">0.00</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 加载JavaScript模块 -->
+    <script type="module" src="js/app.js?v=3"></script>
+</body>
+</html>

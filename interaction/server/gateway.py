@@ -7,7 +7,7 @@ from typing import Dict, List, Optional
 from dataclasses import dataclass
 import threading
 import time
-from ..communication.protocol import CommandType, MessageType, ServerMessage
+from .communication.protocol import CommandType, MessageType
 
 
 class InteractionGateway:
@@ -29,10 +29,12 @@ class InteractionGateway:
             config: 网关配置
         """
         self.config = config
+        self._gateway_active = False
         self.is_running = False
         self.control_api = None
         self.modbus_client = None
         self.websocket_server = None
+        self.ws_runner = None
         self.database = None
         
         self.current_mode = "MANUAL"
@@ -44,6 +46,7 @@ class InteractionGateway:
     
     def start(self) -> None:
         """启动网关"""
+        self._gateway_active = True
         self.is_running = True
         
         # 启动控制循环线程
@@ -58,6 +61,7 @@ class InteractionGateway:
     
     def stop(self) -> None:
         """停止网关"""
+        self._gateway_active = False
         self.is_running = False
         
         if self.control_thread:
@@ -144,6 +148,26 @@ class InteractionGateway:
             'manual_velocity_cmd': velocity_cmd,
             'manual_heading_cmd': heading_cmd
         }
+        
+        # 如果有控制API，发送手动控制命令
+        if self.control_api:
+            try:
+                from control.utils.data_structs import ControlTarget, ControlMode
+                import numpy as np
+                
+                # 构造控制目标
+                target = ControlTarget(
+                    mode=ControlMode.MANUAL,
+                    manual_velocity_cmd=np.array([velocity_cmd['x'], velocity_cmd['y']]) if velocity_cmd else None,
+                    manual_heading_cmd=heading_cmd
+                )
+                
+                # 发送到控制API（这里需要根据实际控制API接口调整）
+                # self.control_api.set_target(target)
+                
+            except Exception as e:
+                print(f"手动控制处理失败: {e}")
+        
         return {'status': 'success'}
     
     def _handle_update_params(self, payload: Dict) -> Dict:
@@ -180,22 +204,10 @@ class InteractionGateway:
         control_frequency = self.config.get('control_frequency', 10.0)
         dt = 1.0 / control_frequency
         
-        while self.is_running:
+        while self._gateway_active:
             try:
-                # 1. 读取Modbus寄存器（传感器数据）
-                # sensor_data = self.modbus_client.read_sensor_data()
-                
-                # 2. 调用控制模块
-                # control_output = self.control_api.compute_control(sensor_data, target)
-                
-                # 3. 写入Modbus寄存器（电机扭矩）
-                # self.modbus_client.write_motor_torques(control_output.motor_torques)
-                
-                # 4. 存储数据到数据库
-                # self.database.insert_sensor_data(sensor_data)
-                # self.database.insert_control_output(control_output)
-                
-                pass
+                if self.is_running:
+                    pass
                 
             except Exception as e:
                 print(f"控制循环错误: {e}")
@@ -206,22 +218,165 @@ class InteractionGateway:
         """状态推送循环（1Hz）"""
         push_frequency = self.config.get('state_push_frequency', 1.0)
         dt = 1.0 / push_frequency
-        
-        while self.is_running:
+        max_trajectory_points = 100
+
+        if not hasattr(self, 'trajectory_history'):
+            self.trajectory_history = []
+
+        from .communication.protocol import SystemState, VesselState, MotorState
+        from config import vessel_params
+
+        while self._gateway_active:
             try:
-                # 1. 获取当前状态
-                # status = self.control_api.get_controller_status()
-                # internal_state = self.control_api.get_internal_state()
-                
-                # 2. 推送到WebSocket客户端
-                # self.websocket_server.broadcast_state(status, internal_state)
-                
-                pass
-                
+                if self.is_running:
+                    system_state = self._get_complete_system_state()
+
+                    if system_state:
+                        if system_state.vessel_state and system_state.vessel_state.x is not None:
+                            self.trajectory_history.append([
+                                float(system_state.vessel_state.x),
+                                float(system_state.vessel_state.y)
+                            ])
+                            if len(self.trajectory_history) > max_trajectory_points:
+                                self.trajectory_history = self.trajectory_history[-max_trajectory_points:]
+
+                    if self.ws_runner and system_state:
+                        state_dict = system_state.to_dict()
+                        self.ws_runner.broadcast_state(state_dict)
+
             except Exception as e:
                 print(f"状态推送错误: {e}")
-            
+
             time.sleep(dt)
+    
+    def _get_complete_system_state(self):
+        """获取完整系统状态"""
+        from .communication.protocol import SystemState, VesselState, MotorState
+        from config import vessel_params
+        import time
+        import numpy as np
+        
+        # 获取当前时间戳
+        timestamp = time.time()
+        
+        # 获取锚点位置
+        anchor_points = self._get_anchor_points()
+        
+        # 获取船体状态
+        vessel_state = self._get_vessel_state()
+        
+        # 获取电机状态
+        motor_state = self._get_motor_state()
+        
+        # 获取轨迹数据
+        target_trajectory = self._get_target_trajectory()
+        current_trajectory = self._get_current_trajectory()
+        
+        return SystemState(
+            is_running=self.is_running,
+            current_mode=self.current_mode,
+            timestamp=timestamp,
+            anchor_points=anchor_points,
+            vessel_state=vessel_state,
+            motor_state=motor_state,
+            target_trajectory=target_trajectory,
+            current_trajectory=current_trajectory
+        )
+    
+    def _get_anchor_points(self) -> list:
+        """获取锚点位置"""
+        from config import vessel_params
+        import numpy as np
+        
+        # 默认锚点位置（如果配置中没有定义）
+        default_anchors = [
+            [-75.0, -75.0],
+            [75.0, -75.0],
+            [-75.0, 75.0],
+            [75.0, 75.0]
+        ]
+        
+        if hasattr(vessel_params, 'anchor_points'):
+            anchors = vessel_params.anchor_points.tolist() if isinstance(vessel_params.anchor_points, np.ndarray) else vessel_params.anchor_points
+        else:
+            anchors = default_anchors
+        
+        return anchors
+    
+    def _get_vessel_state(self):
+        """获取船体状态"""
+        from .communication.protocol import VesselState
+        import numpy as np
+        
+        # 默认状态
+        default_state = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+        
+        try:
+            # 尝试从Modbus读取
+            if self.modbus_client and self.modbus_client.is_connected:
+                sensor_data = self.modbus_client.read_sensor_data()
+                if sensor_data:
+                    x = sensor_data.get('gps_x', 0.0)
+                    y = sensor_data.get('gps_y', 0.0)
+                    theta = sensor_data.get('gps_theta', 0.0)
+                    vx = sensor_data.get('vx', 0.0)
+                    vy = sensor_data.get('vy', 0.0)
+                    omega = sensor_data.get('omega', 0.0)
+                    return VesselState(x, y, theta, vx, vy, omega)
+        except Exception as e:
+            print(f"读取船体状态失败: {e}")
+        
+        # 返回默认状态
+        return VesselState(*default_state)
+    
+    def _get_motor_state(self):
+        """获取电机状态"""
+        from .communication.protocol import MotorState
+        import numpy as np
+        
+        # 默认状态
+        default_torques = [0.0, 0.0, 0.0, 0.0]
+        default_tensions = [0.0, 0.0, 0.0, 0.0]
+        
+        try:
+            # 从控制模块获取或使用保存的值
+            if hasattr(self, 'current_motor_torques'):
+                torques = self.current_motor_torques.tolist() if isinstance(self.current_motor_torques, np.ndarray) else self.current_motor_torques
+            else:
+                torques = default_torques
+            
+            # 简化：假设张力与扭矩成正比
+            tensions = [abs(t) * 10.0 for t in torques]
+            
+            return MotorState(torques, tensions)
+        except Exception as e:
+            print(f"读取电机状态失败: {e}")
+        
+        return MotorState(default_torques, default_tensions)
+    
+    def _get_target_trajectory(self) -> list:
+        """获取目标轨迹"""
+        try:
+            if self.control_api and hasattr(self.control_api, 'target_path'):
+                path = self.control_api.target_path
+                if path:
+                    return [[wp.x, wp.y] for wp in path]
+        except Exception as e:
+            print(f"读取目标轨迹失败: {e}")
+        
+        return []
+    
+    def _get_current_trajectory(self) -> list:
+        """获取当前轨迹（历史位置）"""
+        try:
+            if hasattr(self, 'trajectory_history'):
+                return self.trajectory_history
+            else:
+                self.trajectory_history = []
+                return self.trajectory_history
+        except Exception as e:
+            print(f"读取当前轨迹失败: {e}")
+            return []
     
     def set_control_api(self, control_api):
         """设置控制模块接口"""
@@ -234,6 +389,9 @@ class InteractionGateway:
     def set_websocket_server(self, websocket_server):
         """设置WebSocket服务器"""
         self.websocket_server = websocket_server
+        # 创建WebSocketServerRunner来包装异步WebSocket服务器
+        from .communication.websocket_server import WebSocketServerRunner
+        self.ws_runner = WebSocketServerRunner(websocket_server)
     
     def set_database(self, database):
         """设置数据库"""

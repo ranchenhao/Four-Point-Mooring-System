@@ -2,7 +2,7 @@
 Simulation Server Main Entry Point
 """
 
-from ..modbus_server import SimulationModbusServer, SimulationConfig
+from .modbus_server import SimulationModbusServer, SimulationConfig
 import sys
 
 

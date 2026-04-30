@@ -35,6 +35,26 @@ class VesselParams:
         self.M33 = self.Izz + self.added_mass_theta
         self.M12 = 0.0
         self.M21 = 0.0
+        
+        # 锚点位置（全局坐标系，4个锚点）
+        self.anchor_points = np.array([
+            [-75.0, -75.0],   # 锚点1
+            [75.0, -75.0],    # 锚点2
+            [-75.0, 75.0],    # 锚点3
+            [75.0, 75.0]      # 锚点4
+        ])
+        
+        # 缆绳在船体上的附着点（相对于船体中心）
+        self.rope_attach_points = np.array([
+            [-self.length/2, -self.width/2],  # 左前
+            [self.length/2, -self.width/2],   # 右前
+            [-self.length/2, self.width/2],   # 左后
+            [self.length/2, self.width/2]     # 右后
+        ])
+        
+        # 最大速度限制
+        self.max_velocity = 2.0  # m/s
+        self.max_angular_velocity = 1.0  # rad/s
 
 
 vessel_params = VesselParams()

@@ -4,9 +4,10 @@
 """
 
 from dataclasses import dataclass, asdict
-from typing import Dict, Any
+from typing import Dict, Any, List, Optional
 import json
 from enum import Enum
+import numpy as np
 
 
 class CommandType(Enum):
@@ -73,6 +74,77 @@ class WebSocketProtocol:
     def decode_message(message: str) -> Dict:
         """解码消息"""
         return json.loads(message)
+
+
+@dataclass
+class VesselState:
+    """船体状态数据结构"""
+    x: float
+    y: float
+    theta: float
+    vx: float
+    vy: float
+    omega: float
+    
+    def to_dict(self) -> Dict:
+        """转换为字典"""
+        return {
+            'x': self.x,
+            'y': self.y,
+            'theta': self.theta,
+            'vx': self.vx,
+            'vy': self.vy,
+            'omega': self.omega
+        }
+
+
+@dataclass
+class MotorState:
+    """电机状态数据结构"""
+    torques: List[float]  # 4个电机的扭矩
+    rope_tensions: List[float]  # 4根缆绳的张力
+    
+    def to_dict(self) -> Dict:
+        """转换为字典"""
+        return {
+            'torques': self.torques,
+            'rope_tensions': self.rope_tensions
+        }
+
+
+@dataclass
+class SystemState:
+    """系统完整状态数据结构"""
+    # 系统状态
+    is_running: bool
+    current_mode: str
+    timestamp: float
+    
+    # 锚点位置
+    anchor_points: List[List[float]]  # 4个锚点位置 [[x1,y1], [x2,y2], ...]
+    
+    # 船体状态
+    vessel_state: VesselState
+    
+    # 电机状态
+    motor_state: MotorState
+    
+    # 轨迹数据
+    target_trajectory: Optional[List[List[float]]]  # 目标轨迹 [[x,y], ...]
+    current_trajectory: Optional[List[List[float]]]  # 当前轨迹 [[x,y], ...]
+    
+    def to_dict(self) -> Dict:
+        """转换为字典"""
+        return {
+            'is_running': self.is_running,
+            'current_mode': self.current_mode,
+            'timestamp': self.timestamp,
+            'anchor_points': self.anchor_points,
+            'vessel_state': self.vessel_state.to_dict(),
+            'motor_state': self.motor_state.to_dict(),
+            'target_trajectory': self.target_trajectory,
+            'current_trajectory': self.current_trajectory
+        }
 
 
 @dataclass
