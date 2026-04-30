@@ -7,6 +7,9 @@ from typing import Dict, Optional
 import numpy as np
 import threading
 import time
+import struct
+import socket
+import selectors
 
 
 @dataclass
@@ -40,16 +43,18 @@ class SimulationModbusServer:
     - 接收电机扭矩指令
     """
     
-    def __init__(self, config: SimulationConfig, port: int = 502):
+    def __init__(self, config: SimulationConfig, port: int = 5020, host: str = '0.0.0.0'):
         """
         初始化仿真服务器
         
         参数:
             config: 仿真配置
             port: ModbusTCP端口
+            host: 监听地址
         """
         self.config = config
         self.port = port
+        self.host = host
         self.is_running = False
         
         # 仿真状态
@@ -59,10 +64,8 @@ class SimulationModbusServer:
         
         # 仿真引擎线程
         self.simulation_thread = None
-        
-        # 模拟寄存器
-        self.input_registers = {}
-        self.holding_registers = {}
+        # Modbus服务器线程
+        self.modbus_server_thread = None
         
         print(f"仿真Modbus服务器初始化完成 (端口: {port})")
     
@@ -74,7 +77,153 @@ class SimulationModbusServer:
         self.simulation_thread = threading.Thread(target=self._simulation_loop, daemon=True)
         self.simulation_thread.start()
         
+        # 启动ModbusTCP服务器线程
+        self.modbus_server_thread = threading.Thread(
+            target=self._run_modbus_server, 
+            daemon=True
+        )
+        self.modbus_server_thread.start()
+        
         print("仿真Modbus服务器已启动")
+    
+    def _run_modbus_server(self):
+        """运行ModbusTCP服务器（自定义实现）"""
+        server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        
+        try:
+            server_socket.bind((self.host, self.port))
+            server_socket.listen(5)
+            print(f"ModbusTCP服务器监听: {self.host}:{self.port}")
+            
+            while self.is_running:
+                try:
+                    server_socket.settimeout(1.0)
+                    client_socket, addr = server_socket.accept()
+                    threading.Thread(
+                        target=self._handle_modbus_client,
+                        args=(client_socket,),
+                        daemon=True
+                    ).start()
+                except socket.timeout:
+                    continue
+                except Exception as e:
+                    if self.is_running:
+                        print(f"Modbus accept error: {e}")
+        except Exception as e:
+            print(f"ModbusTCP服务器错误: {e}")
+        finally:
+            server_socket.close()
+    
+    def _handle_modbus_client(self, client_socket):
+        """处理Modbus客户端连接"""
+        try:
+            client_socket.settimeout(5.0)
+            
+            while self.is_running:
+                try:
+                    data = client_socket.recv(1024)
+                    if not data:
+                        break
+                    
+                    response = self._process_modbus_request(data)
+                    if response:
+                        client_socket.sendall(response)
+                        
+                except socket.timeout:
+                    break
+                except Exception as e:
+                    break
+        except Exception as e:
+            pass
+        finally:
+            client_socket.close()
+    
+    def _process_modbus_request(self, data: bytes) -> bytes:
+        """处理Modbus请求"""
+        if len(data) < 8:
+            return None
+        
+        try:
+            # 解析 Modbus TCP 头
+            # [Transaction ID: 2][Protocol: 2][Length: 2][Unit ID: 1][Function: ...]
+            transaction_id = struct.unpack('>H', data[0:2])[0]
+            length = struct.unpack('>H', data[4:6])[0]
+            unit_id = data[6]
+            function_code = data[7]
+            
+            # 读取输入寄存器 (0x04)
+            if function_code == 0x04:
+                start_addr = struct.unpack('>H', data[8:10])[0]
+                quantity = struct.unpack('>H', data[10:12])[0]
+                
+                # 获取仿真数据
+                if start_addr == 0:
+                    # 船体状态 [x, y, theta, vx, vy, omega]
+                    values = self.current_state
+                else:
+                    values = np.array([0.0] * quantity)
+                
+                # 编码为 float32
+                registers = self._encode_float32_array(values)
+                
+                # 构建响应
+                response = struct.pack('>HHH', transaction_id, 0, 3 + quantity * 2)
+                response += bytes([unit_id, 0x04, quantity * 2])
+                response += struct.pack('>' + 'H' * len(registers), *registers)
+                return response
+            
+            # 写多个保持寄存器 (0x10)
+            elif function_code == 0x10:
+                start_addr = struct.unpack('>H', data[8:10])[0]
+                quantity = struct.unpack('>H', data[10:12])[0]
+                byte_count = data[12]
+                
+                # 解析扭矩值
+                register_data = data[13:13 + byte_count]
+                registers = list(struct.unpack('>' + 'H' * (byte_count // 2), register_data))
+                torques = self._decode_float32_array(registers[:8])
+                
+                # 保存到保持寄存器
+                if start_addr == 0:
+                    self.motor_torques = torques
+                
+                # 响应
+                response = struct.pack('>HHH', transaction_id, 0, 6)
+                response += bytes([unit_id, 0x10])
+                response += struct.pack('>HH', start_addr, quantity)
+                return response
+            
+            # 读保持寄存器 (0x03)
+            elif function_code == 0x03:
+                start_addr = struct.unpack('>H', data[8:10])[0]
+                quantity = struct.unpack('>H', data[10:12])[0]
+                
+                # 返回电机扭矩
+                registers = self._encode_float32_array(self.motor_torques[:quantity])
+                
+                response = struct.pack('>HHH', transaction_id, 0, 3 + quantity * 2)
+                response += bytes([unit_id, 0x03, quantity * 2])
+                response += struct.pack('>' + 'H' * len(registers), *registers)
+                return response
+            
+            # 写单个寄存器 (0x06)
+            elif function_code == 0x06:
+                addr = struct.unpack('>H', data[8:10])[0]
+                value = struct.unpack('>H', data[10:12])[0]
+                
+                # 保存到保持寄存器
+                if addr < 8:
+                    self.motor_torques[addr // 2] = float(value)
+                
+                # 响应 (echo back)
+                return data[:12] + struct.pack('>H', value)
+            
+            return None
+            
+        except Exception as e:
+            print(f"Modbus请求处理错误: {e}")
+            return None
     
     def stop(self) -> None:
         """停止仿真服务器"""
@@ -103,9 +252,6 @@ class SimulationModbusServer:
         
         # 3. 生成传感器数据
         self._generate_sensor_data()
-        
-        # 4. 更新输入寄存器
-        self._update_input_registers()
     
     def set_initial_state(self, state: np.ndarray) -> None:
         """设置初始状态"""
@@ -136,9 +282,14 @@ class SimulationModbusServer:
             time.sleep(dt)
     
     def _read_motor_torques(self) -> np.ndarray:
-        """读取电机扭矩（从保持寄存器）"""
-        # 模拟从寄存器读取
-        return self.holding_registers.get('motor_torques', np.zeros(4))
+        """读取电机扭矩（从Modbus保持寄存器）"""
+        # 保持寄存器地址0-7 (对应00001-00008): 4个float32电机扭矩
+        try:
+            simdata = self.holding_registers.simdata[0]
+            registers = simdata.values[:8]
+            return self._decode_float32_array(registers)
+        except Exception:
+            return np.zeros(4)
     
     def _update_dynamics(self):
         """更新物理动力学（简化模型）"""
@@ -175,9 +326,54 @@ class SimulationModbusServer:
             np.random.normal(0, noise_std['encoder'], 4)
     
     def _update_input_registers(self):
-        """更新输入寄存器"""
-        self.input_registers['vessel_state'] = self.current_state.copy()
-        self.input_registers['sensor_data'] = self.sensor_data.copy()
+        """更新Modbus输入寄存器"""
+        # 船体状态 [x, y, theta, vx, vy, omega] -> 地址40001 (索引0)
+        state_regs = self._encode_float32_array(self.current_state)
+        
+        # 传感器数据 -> 地址40007 (索引6)
+        sensor_regs = []
+        sensor_regs.extend(self._encode_float32_array([self.sensor_data.get('gps_x', 0.0)]))
+        sensor_regs.extend(self._encode_float32_array([self.sensor_data.get('gps_y', 0.0)]))
+        sensor_regs.extend(self._encode_float32_array([self.sensor_data.get('gps_theta', 0.0)]))
+        sensor_regs.extend(self._encode_float32_array([self.sensor_data.get('imu_omega', 0.0)]))
+        
+        # 更新Modbus数据块
+        simdata = self.input_registers.simdata[0]
+        for i, value in enumerate(state_regs):
+            simdata.values[i] = value
+        
+        for i, value in enumerate(sensor_regs):
+            simdata.values[6 + i] = value
+    
+    def _encode_float32_array(self, values) -> list:
+        """编码float32为16位寄存器值列表"""
+        result = []
+        for v in values:
+            try:
+                bytes_data = struct.pack('>f', float(v))
+            except Exception:
+                bytes_data = struct.pack('>f', 0.0)
+            reg1 = (bytes_data[0] << 8) | bytes_data[1]
+            reg2 = (bytes_data[2] << 8) | bytes_data[3]
+            result.extend([reg1, reg2])
+        return result
+    
+    def _decode_float32_array(self, registers: list) -> np.ndarray:
+        """解码16位寄存器值为float32数组"""
+        float_values = []
+        for i in range(0, len(registers), 2):
+            if i + 1 >= len(registers):
+                break
+            reg1 = registers[i]
+            reg2 = registers[i + 1]
+            bytes_data = bytes([(reg1 >> 8) & 0xFF, reg1 & 0xFF, 
+                               (reg2 >> 8) & 0xFF, reg2 & 0xFF])
+            try:
+                value = struct.unpack('>f', bytes_data)[0]
+            except Exception:
+                value = 0.0
+            float_values.append(value)
+        return np.array(float_values)
     
     def write_motor_torques(self, torques: np.ndarray):
         """写入电机扭矩（模拟）"""

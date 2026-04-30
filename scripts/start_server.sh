@@ -25,7 +25,7 @@ echo ""
 echo "1. 启动仿真服务器..."
 python -m simulation.main &
 SIMULATION_PID=$!
-echo "   仿真服务器PID: $SIMULATION_PID (端口502)"
+echo "   仿真服务器PID: $SIMULATION_PID (端口5020)"
 
 # 等待仿真服务器启动
 sleep 2
@@ -72,16 +72,20 @@ echo ""
 echo "按Ctrl+C停止所有服务"
 echo "=========================================="
 
-# 等待用户中断
-trap "
+# 设置停止服务函数（trap 移至下方）
+stop_all_services() {
     echo ''
     echo '正在停止所有服务...'
-    kill $HTTP_SERVER_PID 2>/dev/null
-    kill $INTERACTION_PID 2>/dev/null
-    kill $SIMULATION_PID 2>/dev/null
+    pkill -f 'python -m simulation.main' 2>/dev/null
+    pkill -f 'python -m interaction.server.main' 2>/dev/null
+    pkill -f 'python -m http.server 8000' 2>/dev/null
+    sleep 1
     echo '✓ 所有服务已停止'
     exit
-" INT TERM
+}
+
+# 设置信号处理
+trap stop_all_services INT TERM
 
 # 保持运行并监控服务状态
 while true; do

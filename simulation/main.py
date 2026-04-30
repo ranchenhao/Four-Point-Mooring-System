@@ -14,7 +14,7 @@ def main():
     config = SimulationConfig()
     
     # 初始化仿真服务器
-    server = SimulationModbusServer(config, port=502)
+    server = SimulationModbusServer(config, port=5020)
     
     # 设置初始状态
     import numpy as np

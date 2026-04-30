@@ -47,7 +47,7 @@ class InteractionGateway:
     def start(self) -> None:
         """启动网关"""
         self._gateway_active = True
-        self.is_running = True
+        self.is_running = False  # 默认停止，需要客户端显式启动
         
         # 启动控制循环线程
         self.control_thread = threading.Thread(target=self._control_loop, daemon=True)
@@ -228,18 +228,20 @@ class InteractionGateway:
 
         while self._gateway_active:
             try:
-                if self.is_running:
-                    system_state = self._get_complete_system_state()
+                system_state = self._get_complete_system_state()
 
-                    if system_state:
-                        if system_state.vessel_state and system_state.vessel_state.x is not None:
-                            self.trajectory_history.append([
-                                float(system_state.vessel_state.x),
-                                float(system_state.vessel_state.y)
-                            ])
-                            if len(self.trajectory_history) > max_trajectory_points:
-                                self.trajectory_history = self.trajectory_history[-max_trajectory_points:]
+                # 仅在运行时记录轨迹
+                if self.is_running and system_state:
+                    if system_state.vessel_state and system_state.vessel_state.x is not None:
+                        self.trajectory_history.append([
+                            float(system_state.vessel_state.x),
+                            float(system_state.vessel_state.y)
+                        ])
+                        if len(self.trajectory_history) > max_trajectory_points:
+                            self.trajectory_history = self.trajectory_history[-max_trajectory_points:]
 
+                # 仅在有WebSocket客户端连接时推送状态
+                if self.websocket_server and self.websocket_server.get_client_count() > 0:
                     if self.ws_runner and system_state:
                         state_dict = system_state.to_dict()
                         self.ws_runner.broadcast_state(state_dict)

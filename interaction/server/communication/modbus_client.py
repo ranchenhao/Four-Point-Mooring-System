@@ -128,8 +128,7 @@ class ModbusClient:
             
             response = self.client.read_input_registers(
                 address=reg_start - 1,  # Modbus使用0-based地址
-                count=num_regs,
-                slave=self.unit_id
+                count=num_regs
             )
             
             if not response.isError():
@@ -202,8 +201,7 @@ class ModbusClient:
             
             response = self.client.write_registers(
                 address=reg_start - 1,  # Modbus使用0-based地址
-                values=encoded,
-                slave=self.unit_id
+                values=encoded
             )
             
             if not response.isError():
@@ -235,8 +233,7 @@ class ModbusClient:
         try:
             response = self.client.write_register(
                 address=ModbusRegisterMap.REG_CONTROL_MODE - 1,  # Modbus使用0-based地址
-                value=mode,
-                slave=self.unit_id
+                value=mode
             )
             
             if not response.isError():
@@ -327,8 +324,7 @@ class ModbusClient:
         try:
             response = self.client.read_holding_registers(
                 address=0,
-                count=1,
-                slave=self.unit_id
+                count=1
             )
             return not response.isError()
         except Exception as e:
