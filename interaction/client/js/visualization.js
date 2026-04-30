@@ -168,7 +168,8 @@ export class VesselVisualizer {
     update(stateData) {
         if (!stateData) return;
         this.anchorPoints = stateData.anchor_points || [];
-        this.targetTrajectory = stateData.target_trajectory || [];
+        // 不再从服务器状态获取目标轨迹，由客户端直接设置
+        // this.targetTrajectory = stateData.target_trajectory || [];
 
         if (stateData.current_trajectory && stateData.current_trajectory.length > 0) {
             this.currentTrajectory = stateData.current_trajectory;
@@ -183,6 +184,11 @@ export class VesselVisualizer {
         }
 
         this.lastStateData = stateData;
+        this._render();
+    }
+
+    setTargetTrajectory(trajectory) {
+        this.targetTrajectory = trajectory;
         this._render();
     }
 

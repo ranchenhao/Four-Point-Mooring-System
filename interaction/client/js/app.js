@@ -287,26 +287,40 @@ class MarineControlApp {
     async loadPathFile() {
         const fileInput = document.getElementById('pathFile');
         const displayElement = document.getElementById('pathFileName');
-        
+
         if (!fileInput.files || fileInput.files.length === 0) {
             alert('请选择路径文件');
             return;
         }
-        
+
+        if (!this.wsClient || !this.wsClient.isConnected()) {
+            alert('未连接服务器，请刷新页面后重试');
+            return;
+        }
+
         try {
             const waypoints = await this.pathParser.parseFile(fileInput.files[0]);
-            
+
             if (waypoints && waypoints.length > 0) {
-                // 显示文件名
-                displayElement.textContent = fileInput.files[0].name;
-                
+                // 直接在客户端显示目标轨迹
+                const trajectory = waypoints.map(wp => [wp.x, wp.y]);
+                if (this.visualizer) {
+                    this.visualizer.setTargetTrajectory(trajectory);
+                }
+
                 // 发送到服务器
                 this.wsClient.loadPath(waypoints);
-                
+
+                // 显示成功消息
+                displayElement.textContent = `成功加载路径文件: ${fileInput.files[0].name} (${waypoints.length}个点)`;
+                displayElement.style.color = '#27ae60';
+
                 console.log(`成功加载 ${waypoints.length} 个路径点`);
             }
         } catch (error) {
             console.error('加载路径文件失败:', error);
+            displayElement.textContent = `加载失败: ${error.message}`;
+            displayElement.style.color = '#e74c3c';
             alert(`加载路径文件失败: ${error.message}`);
         }
     }

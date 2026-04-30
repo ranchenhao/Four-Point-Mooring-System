@@ -39,6 +39,7 @@ class InteractionGateway:
         
         self.current_mode = "MANUAL"
         self.current_target = None
+        self.target_waypoints = []
         self.control_thread = None
         self.state_pusher_thread = None
         
@@ -134,6 +135,9 @@ class InteractionGateway:
     def _handle_load_path(self, payload: Dict) -> Dict:
         """处理路径加载"""
         waypoints = payload.get('waypoints', [])
+        self.target_waypoints = waypoints
+        print(f"收到路径: {len(waypoints)} 个路径点")
+
         if self.control_api:
             from control.utils.data_structs import PathWaypoint
             wp_objects = [PathWaypoint(**wp) for wp in waypoints]
@@ -357,15 +361,7 @@ class InteractionGateway:
         return MotorState(default_torques, default_tensions)
     
     def _get_target_trajectory(self) -> list:
-        """获取目标轨迹"""
-        try:
-            if self.control_api and hasattr(self.control_api, 'target_path'):
-                path = self.control_api.target_path
-                if path:
-                    return [[wp.x, wp.y] for wp in path]
-        except Exception as e:
-            print(f"读取目标轨迹失败: {e}")
-        
+        """获取目标轨迹 - 客户端直接管理，不再从服务器推送"""
         return []
     
     def _get_current_trajectory(self) -> list:

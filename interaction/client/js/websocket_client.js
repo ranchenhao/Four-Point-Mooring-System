@@ -82,6 +82,7 @@ export class WebSocketClient {
     sendCommand(command, payload = {}) {
         if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
             console.error('WebSocket未连接，无法发送命令');
+            alert('未连接服务器，请刷新页面后重试');
             return false;
         }
         
