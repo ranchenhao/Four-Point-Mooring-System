@@ -7,6 +7,9 @@ import numpy as np
 from typing import Tuple
 from config.params import sensor_params, vessel_params
 from utils.rotation import rotation_matrix_2d
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 class GPSSensor:
     """GPS传感器类"""
@@ -22,9 +25,9 @@ class GPSSensor:
         self.length = vessel_params.length
         self.width = vessel_params.width
         
-        print(f"GPS传感器初始化完成")
-        print(f"天线间距: {self.antenna_separation}m")
-        print(f"位置噪声标准差: {self.std}m")
+        log.success("GPS传感器初始化完成")
+        log.debug(f"天线间距: {self.antenna_separation}m")
+        log.debug(f"位置噪声标准差: {self.std}m")
     
     def get_measurements(self, state: np.ndarray) -> Tuple[np.ndarray, np.ndarray, float]:
         """
@@ -161,31 +164,29 @@ class GPSSensor:
 
 def test_gps_sensor():
     """测试GPS传感器"""
-    print("=== GPS传感器测试 ===")
+    log.info("=== GPS传感器测试 ===")
     
-    # 创建GPS传感器
     gps = GPSSensor()
     
-    # 测试状态
     test_state = np.array([10.0, 5.0, np.pi/4, 0.1, 0.2, 0.0])
     
-    print("测试GPS测量:")
+    log.info("测试GPS测量:")
     antenna1, antenna2, heading = gps.get_measurements(test_state)
-    print(f"天线1位置: {antenna1}")
-    print(f"天线2位置: {antenna2}")
-    print(f"航向角: {np.rad2deg(heading):.2f}°")
+    log.debug(f"天线1位置: {antenna1}")
+    log.debug(f"天线2位置: {antenna2}")
+    log.debug(f"航向角: {np.rad2deg(heading):.2f}°")
     
     center_pos = gps.get_center_position(test_state)
-    print(f"中心位置: {center_pos}")
+    log.debug(f"中心位置: {center_pos}")
     
-    print("\n测试测量验证:")
+    log.info("测试测量验证:")
     is_valid = gps.validate_measurements(antenna1, antenna2)
-    print(f"测量有效: {is_valid}")
+    log.debug(f"测量有效: {is_valid}")
     
-    print("\n测试测量统计:")
+    log.info("测试测量统计:")
     stats = gps.get_measurement_statistics(test_state, 1000)
     for key, value in stats.items():
-        print(f"  {key}: {value:.4f}")
+        log.debug(f"  {key}: {value:.4f}")
 
 if __name__ == "__main__":
     test_gps_sensor()

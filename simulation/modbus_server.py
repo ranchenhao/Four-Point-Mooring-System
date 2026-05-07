@@ -10,6 +10,9 @@ import time
 import struct
 import socket
 import selectors
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 
 @dataclass
@@ -68,7 +71,7 @@ class SimulationModbusServer:
         # Modbus服务器线程
         self.modbus_server_thread = None
         
-        print(f"仿真Modbus服务器初始化完成 (端口: {port})")
+        log.success(f"仿真Modbus服务器初始化完成 (端口: {port})")
     
     def start(self) -> None:
         """启动仿真服务器"""
@@ -85,7 +88,7 @@ class SimulationModbusServer:
         )
         self.modbus_server_thread.start()
         
-        print("仿真Modbus服务器已启动")
+        log.success("仿真Modbus服务器已启动")
     
     def _run_modbus_server(self):
         """运行ModbusTCP服务器（自定义实现）"""
@@ -95,7 +98,7 @@ class SimulationModbusServer:
         try:
             server_socket.bind((self.host, self.port))
             server_socket.listen(5)
-            print(f"ModbusTCP服务器监听: {self.host}:{self.port}")
+            log.info(f"ModbusTCP服务器监听: {self.host}:{self.port}")
             
             while self.is_running:
                 try:
@@ -110,9 +113,9 @@ class SimulationModbusServer:
                     continue
                 except Exception as e:
                     if self.is_running:
-                        print(f"Modbus accept error: {e}")
+                        log.error(f"Modbus accept error: {e}")
         except Exception as e:
-            print(f"ModbusTCP服务器错误: {e}")
+            log.error(f"ModbusTCP服务器错误: {e}")
         finally:
             server_socket.close()
     
@@ -250,7 +253,7 @@ class SimulationModbusServer:
             return None
             
         except Exception as e:
-            print(f"Modbus请求处理错误: {e}")
+            log.error(f"Modbus请求处理错误: {e}")
             return None
     
     def stop(self) -> None:
@@ -260,7 +263,7 @@ class SimulationModbusServer:
         if self.simulation_thread:
             self.simulation_thread.join(timeout=2.0)
         
-        print("仿真Modbus服务器已停止")
+        log.info("仿真Modbus服务器已停止")
     
     def step(self) -> None:
         with self._state_lock:
@@ -271,7 +274,7 @@ class SimulationModbusServer:
         """设置初始状态"""
         with self._state_lock:
             self.current_state = state.copy()
-        print(f"初始状态设置为: {state}")
+        log.info(f"初始状态设置为: {state}")
     
     def get_simulation_state(self) -> Dict:
         with self._state_lock:
@@ -287,7 +290,7 @@ class SimulationModbusServer:
         with self._state_lock:
             self.current_state = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
             self.motor_torques = np.zeros(4)
-        print("仿真已重置")
+        log.info("仿真已重置")
     
     def _simulation_loop(self):
         """仿真循环"""

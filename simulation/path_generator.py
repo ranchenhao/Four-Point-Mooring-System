@@ -8,6 +8,9 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from typing import List, Tuple
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 
 def generate_square_path(
@@ -81,7 +84,7 @@ def save_to_file(waypoints: List[dict], filepath: str):
         f.write("# x,y,theta,vx,vy,omega\n")
         for wp in waypoints:
             f.write(f"{wp['x']},{wp['y']},{wp['theta']},{wp['vx']},{wp['vy']},{wp['omega']}\n")
-    print(f"Path saved to: {filepath}")
+    log.info(f"Path saved to: {filepath}")
 
 
 def plot_path(waypoints: List[dict], save_path: str = None):
@@ -123,27 +126,27 @@ def plot_path(waypoints: List[dict], save_path: str = None):
 
     if save_path:
         plt.savefig(save_path, dpi=150, bbox_inches='tight')
-        print(f"图表已保存到: {save_path}")
+        log.info(f"图表已保存到: {save_path}")
 
     plt.show()
 
 
 def main():
     """Main function"""
-    print("=" * 50)
-    print("Generate 20m x 20m Square Path")
-    print("=" * 50)
+    log.info("=" * 50)
+    log.info("Generate 20m x 20m Square Path")
+    log.info("=" * 50)
 
     waypoints = generate_square_path(size=20.0, step=1.0, clockwise=True)
 
-    print(f"Generated {len(waypoints)} waypoints")
+    log.success(f"Generated {len(waypoints)} waypoints")
 
     filepath = "data/square_path.txt"
     save_to_file(waypoints, filepath)
 
-    print("\nGenerating path plots...")
+    log.info("Generating path plots...")
     plot_path(waypoints, save_path='data/square_path.png')
-    print("Done!")
+    log.success("Done!")
 
 
 if __name__ == "__main__":

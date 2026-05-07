@@ -13,6 +13,9 @@ from config.params import vessel_params, rope_params, simulation_params
 from dynamics.rope_model import RopeModel
 from environment.disturbance import EnvironmentDisturbance
 from utils.rotation import rotation_matrix_2d
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 class VesselDynamics:
     """船体动力学模型类"""
@@ -49,15 +52,15 @@ class VesselDynamics:
         try:
             self.M_inv = np.linalg.inv(self.M)
         except np.linalg.LinAlgError:
-            print("警告：质量矩阵奇异，使用伪逆")
+            log.warning("质量矩阵奇异，使用伪逆")
             self.M_inv = np.linalg.pinv(self.M)
         
         # 初始化绳索模型和环境扰动
         self.rope_model = RopeModel()
         self.env_disturbance = EnvironmentDisturbance()
         
-        print("船体动力学模型初始化完成")
-        print(f"质量矩阵:\n{self.M}")
+        log.success("船体动力学模型初始化完成")
+        log.debug(f"质量矩阵:\n{self.M}")
     
     def state_derivative(self, state: np.ndarray, rope_tensions: np.ndarray, 
                         disturbances: np.ndarray, control_input: np.ndarray) -> np.ndarray:
@@ -287,38 +290,30 @@ class VesselDynamics:
 
 def test_vessel_dynamics():
     """测试船体动力学模型"""
-    print("=== 船体动力学模型测试 ===")
+    log.info("=== 船体动力学模型测试 ===")
     
-    # 创建动力学模型
     dynamics = VesselDynamics()
     
-    # 测试状态
-    test_state = np.array([0.0, 0.0, 0.0, 0.1, 0.0, 0.0])  # 稍有速度
-    
-    # 测试绳索张力
+    test_state = np.array([0.0, 0.0, 0.0, 0.1, 0.0, 0.0])
     test_tensions = np.array([1000.0, 1000.0, 1000.0, 1000.0])
-    
-    # 测试环境扰动
     test_disturbances = np.array([100.0, 50.0, 1000.0])
-    
-    # 测试控制输入
     test_control = np.array([500.0, 300.0, 2000.0])
     
-    print("测试状态导数计算:")
+    log.info("测试状态导数计算:")
     state_dot = dynamics.state_derivative(test_state, test_tensions, test_disturbances, test_control)
-    print(f"状态导数: {state_dot}")
+    log.debug(f"状态导数: {state_dot}")
     
-    print("\n测试Runge-Kutta积分:")
+    log.info("测试Runge-Kutta积分:")
     new_state = dynamics.integrate_step(test_state, test_tensions, test_disturbances, test_control, 0.1, 'rk4')
-    print(f"新状态: {new_state}")
+    log.debug(f"新状态: {new_state}")
     
-    print("\n测试绳索连接点:")
+    log.info("测试绳索连接点:")
     connection_points = dynamics.get_rope_connection_points(test_state)
-    print(f"连接点位置:\n{connection_points}")
+    log.debug(f"连接点位置:\n{connection_points}")
     
-    print("\n测试能量计算:")
+    log.info("测试能量计算:")
     energy = dynamics.get_energy(test_state)
-    print(f"能量: {energy}")
+    log.debug(f"能量: {energy}")
 
 if __name__ == "__main__":
     test_vessel_dynamics()

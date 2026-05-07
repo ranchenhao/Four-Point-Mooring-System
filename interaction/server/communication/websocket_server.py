@@ -6,9 +6,11 @@ WebSocket服务器实现
 import asyncio
 import websockets
 import json
-import logging
 from typing import Set, Dict, Callable, Optional
 from .protocol import WebSocketProtocol, MessageType
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 
 class AsyncWebSocketServer:
@@ -37,10 +39,7 @@ class AsyncWebSocketServer:
         self.server: Optional[websockets.WebSocketServer] = None
         self.is_running = False
         
-        logging.basicConfig(level=logging.INFO)
-        self.logger = logging.getLogger(__name__)
-        
-        self.logger.info(f"WebSocket服务器初始化完成 ({host}:{port})")
+        log.success(f"WebSocket服务器初始化完成 ({host}:{port})")
     
     async def start(self):
         """启动WebSocket服务器"""
@@ -50,7 +49,7 @@ class AsyncWebSocketServer:
             self.host,
             self.port
         )
-        self.logger.info(f"WebSocket服务器已启动，监听 {self.host}:{self.port}")
+        log.success(f"WebSocket服务器已启动，监听 {self.host}:{self.port}")
     
     async def stop(self):
         """停止WebSocket服务器"""
@@ -64,10 +63,10 @@ class AsyncWebSocketServer:
             try:
                 await client.close()
             except Exception as e:
-                self.logger.warning(f"关闭客户端连接时出错: {e}")
+                log.warning(f"关闭客户端连接时出错: {e}")
         
         self.clients.clear()
-        self.logger.info("WebSocket服务器已停止")
+        log.info("WebSocket服务器已停止")
     
     async def handle_client(self, websocket):
         client_addr = websocket.remote_address
@@ -79,7 +78,7 @@ class AsyncWebSocketServer:
         except websockets.exceptions.ConnectionClosed:
             pass
         except Exception as e:
-            self.logger.error(f"处理客户端 {client_addr} 时出错: {e}")
+            log.error(f"处理客户端 {client_addr} 时出错: {e}")
         finally:
             self.clients.discard(websocket)
     
@@ -96,7 +95,7 @@ class AsyncWebSocketServer:
             command_type = decoded.get('command')
             payload = decoded.get('payload', {})
             
-            self.logger.debug(f"收到命令: {command_type}, payload: {payload}")
+            log.debug(f"收到命令: {command_type}, payload: {payload}")
             
             if self.command_handler:
                 response = self.command_handler(decoded)
@@ -116,7 +115,7 @@ class AsyncWebSocketServer:
                 await websocket.send(error_msg)
                 
         except json.JSONDecodeError:
-            self.logger.error(f"JSON解析失败: {message}")
+            log.error(f"JSON解析失败: {message}")
             error_msg = WebSocketProtocol.encode_response(
                 MessageType.ERROR.value,
                 {'error': 'Invalid JSON format'},
@@ -124,7 +123,7 @@ class AsyncWebSocketServer:
             )
             await websocket.send(error_msg)
         except Exception as e:
-            self.logger.error(f"处理消息时出错: {e}")
+            log.error(f"处理消息时出错: {e}")
             error_msg = WebSocketProtocol.encode_response(
                 MessageType.ERROR.value,
                 {'error': str(e)},
@@ -154,7 +153,7 @@ class AsyncWebSocketServer:
             try:
                 await client.send(message)
             except (websockets.exceptions.ConnectionClosed, Exception) as e:
-                self.logger.warning(f"发送状态到客户端失败: {e}")
+                log.warning(f"发送状态到客户端失败: {e}")
                 disconnected_clients.add(client)
         
         for client in disconnected_clients:
@@ -183,7 +182,7 @@ class AsyncWebSocketServer:
             try:
                 await client.send(message)
             except (websockets.exceptions.ConnectionClosed, Exception) as e:
-                self.logger.warning(f"发送消息到客户端失败: {e}")
+                log.warning(f"发送消息到客户端失败: {e}")
                 disconnected_clients.add(client)
         
         for client in disconnected_clients:
@@ -197,7 +196,7 @@ class AsyncWebSocketServer:
             handler: 命令处理函数，接收命令字典，返回响应字典
         """
         self.command_handler = handler
-        self.logger.info("命令处理器已设置")
+        log.info("命令处理器已设置")
     
     def get_client_count(self) -> int:
         """获取当前连接的客户端数量"""
@@ -237,13 +236,13 @@ class WebSocketServerRunner:
                 self.loop.run_until_complete(self.websocket_server.start())
                 self.loop.run_forever()
             except Exception as e:
-                self.websocket_server.logger.error(f"WebSocket服务器运行错误: {e}")
+                log.error(f"WebSocket服务器运行错误: {e}")
             finally:
                 self.loop.close()
         
         self.thread = threading.Thread(target=run_server, daemon=True)
         self.thread.start()
-        self.websocket_server.logger.info("WebSocket服务器运行器已启动")
+        log.info("WebSocket服务器运行器已启动")
     
     def stop(self):
         """停止WebSocket服务器"""
@@ -256,7 +255,7 @@ class WebSocketServerRunner:
         if self.thread and self.thread.is_alive():
             self.thread.join(timeout=2.0)
         
-        self.websocket_server.logger.info("WebSocket服务器运行器已停止")
+        log.info("WebSocket服务器运行器已停止")
     
     def broadcast_state(self, state_data: Dict):
         """在同步环境中广播状态"""

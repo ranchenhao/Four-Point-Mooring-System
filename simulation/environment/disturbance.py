@@ -6,6 +6,9 @@
 import numpy as np
 from typing import Tuple
 from config.params import vessel_params, simulation_params
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 class EnvironmentDisturbance:
     """环境扰动模拟类"""
@@ -36,7 +39,7 @@ class EnvironmentDisturbance:
         self.current_direction = 0.0
         self.wave_force = np.zeros(2)  # [Fx, Fy]
         
-        print("环境扰动参数初始化完成")
+        log.success("环境扰动参数初始化完成")
     
     def update_disturbance(self, t: float) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         """
@@ -172,19 +175,17 @@ class EnvironmentDisturbance:
 
 def test_environment_disturbance():
     """测试环境扰动模拟"""
-    print("=== 环境扰动模拟测试 ===")
+    log.info("=== 环境扰动模拟测试 ===")
     
-    # 创建环境扰动模拟器
     env = EnvironmentDisturbance()
     
-    # 测试一段时间内的扰动
-    times = np.linspace(0, 60, 600)  # 60秒
+    times = np.linspace(0, 60, 600)
     
-    print("测试扰动统计:")
+    log.info("测试扰动统计:")
     stats = env.get_disturbance_statistics(times)
     
     for key, value in stats.items():
-        print(f"  {key}: {value:.2f}")
+        log.debug(f"  {key}: {value:.2f}")
 
 if __name__ == "__main__":
     test_environment_disturbance()

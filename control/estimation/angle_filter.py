@@ -6,6 +6,9 @@
 import numpy as np
 from typing import Tuple, List
 from config import sensor_params
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 class AngleFilter:
     """角度滤波器基类"""
@@ -313,7 +316,7 @@ class AngleFilterArray:
             else:
                 raise ValueError(f"不支持的滤波器类型: {filter_type}")
         
-        print(f"角度滤波器阵列初始化完成，使用 {filter_type} 滤波器")
+        log.success(f"角度滤波器阵列初始化完成，使用 {filter_type} 滤波器")
     
     def update_all(self, angles: np.ndarray) -> np.ndarray:
         """
@@ -353,45 +356,38 @@ class AngleFilterArray:
 
 def test_angle_filters():
     """测试角度滤波器"""
-    print("=== 角度滤波器测试 ===")
+    log.info("=== 角度滤波器测试 ===")
     
-    # 创建滤波器
     filters = {
         'ema': EMAFilter(alpha=0.3),
         'kalman': KalmanFilter(),
         'ukf': UKFFilter()
     }
     
-    # 模拟角度数据
     true_angles = np.linspace(0, 2*np.pi, 100)
     noisy_angles = true_angles + np.random.normal(0, 0.1, 100)
-    
-    # 处理角度环绕
     noisy_angles = np.mod(noisy_angles + np.pi, 2*np.pi) - np.pi
     
-    print("测试滤波性能:")
+    log.info("测试滤波性能:")
     for name, filter_obj in filters.items():
         filtered_angles = []
         for angle in noisy_angles:
             filtered = filter_obj.update(angle)
             filtered_angles.append(filtered)
         
-        # 计算均方误差
         mse = np.mean((np.array(filtered_angles) - true_angles)**2)
-        print(f"{name} 滤波器 MSE: {mse:.6f}")
+        log.debug(f"{name} 滤波器 MSE: {mse:.6f}")
     
-    # 测试滤波器阵列
-    print("\n测试滤波器阵列:")
+    log.info("测试滤波器阵列:")
     filter_array = AngleFilterArray('ema')
     test_angles = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8])
     filtered = filter_array.update_all(test_angles)
-    print(f"输入角度: {test_angles}")
-    print(f"滤波角度: {filtered}")
+    log.debug(f"输入角度: {test_angles}")
+    log.debug(f"滤波角度: {filtered}")
     
-    # 显示滤波器状态
     states = filter_array.get_filter_states()
     for state in states:
-        print(f"滤波器 {state['index']}: {state['filtered_value']:.4f}")
+        log.debug(f"滤波器 {state['index']}: {state['filtered_value']:.4f}")
 
 if __name__ == "__main__":
     test_angle_filters()

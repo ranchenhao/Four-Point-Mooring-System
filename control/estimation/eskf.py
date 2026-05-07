@@ -6,6 +6,9 @@
 import numpy as np
 from typing import Tuple, Dict
 from ..utils.rotation import rotation_matrix_2d, wrap_angle
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 class ESKF:
     """误差状态卡尔曼滤波器类"""
@@ -68,10 +71,10 @@ class ESKF:
         self.M22 = default_params['M22']
         self.M33 = default_params['M33']
         
-        print("ESKF初始化完成")
-        print(f"状态维度: {self.nx}")
-        print(f"误差状态维度: {self.nerr}")
-        print(f"观测维度: {self.nz}")
+        log.success("ESKF初始化完成")
+        log.debug(f"状态维度: {self.nx}")
+        log.debug(f"误差状态维度: {self.nerr}")
+        log.debug(f"观测维度: {self.nz}")
     
     def initialize(self, initial_state: np.ndarray, params: Dict = None):
         """
@@ -94,7 +97,7 @@ class ESKF:
         self.x_err = np.zeros(self.nerr)
         self.b_g = 0.0
         
-        print(f"ESKF初始化，初始状态: {initial_state}")
+        log.info(f"ESKF初始化，初始状态: {initial_state}")
     
     def predict(self, imu_measurement: np.ndarray, dt: float):
         """
@@ -345,33 +348,30 @@ class ESKF:
 
 def test_eskf():
     """测试ESKF"""
-    print("=== ESKF测试 ===")
+    log.info("=== ESKF测试 ===")
     
-    # 创建ESKF
     eskf = ESKF()
     
-    # 初始化状态
     initial_state = np.array([0.0, 0.0, 0.0, 0.1, 0.0, 0.0])
     eskf.initialize(initial_state)
     
-    # 模拟IMU测量
     imu_measurement = np.array([0.0, 0.0, 0.01])
     
-    print("初始状态:")
-    print(f"估计状态: {eskf.get_state_estimate()}")
-    print(f"误差状态: {eskf.get_error_state()}")
+    log.info("初始状态:")
+    log.debug(f"估计状态: {eskf.get_state_estimate()}")
+    log.debug(f"误差状态: {eskf.get_error_state()}")
     
-    print("\n预测步骤:")
+    log.info("预测步骤:")
     eskf.predict(imu_measurement, 0.1)
-    print(f"预测后状态: {eskf.get_state_estimate()}")
-    print(f"陀螺零偏: {eskf.get_gyro_bias():.6f}")
+    log.debug(f"预测后状态: {eskf.get_state_estimate()}")
+    log.debug(f"陀螺零偏: {eskf.get_gyro_bias():.6f}")
     
-    print("\nGPS更新:")
+    log.info("GPS更新:")
     gps_measurement = np.array([0.1, 0.05, 0.01])
     eskf.update_gps(gps_measurement)
-    print(f"更新后状态: {eskf.get_state_estimate()}")
-    print(f"位置误差: {eskf.get_position_error()}")
-    print(f"速度误差: {eskf.get_velocity_error()}")
+    log.debug(f"更新后状态: {eskf.get_state_estimate()}")
+    log.debug(f"位置误差: {eskf.get_position_error()}")
+    log.debug(f"速度误差: {eskf.get_velocity_error()}")
 
 if __name__ == "__main__":
     test_eskf()

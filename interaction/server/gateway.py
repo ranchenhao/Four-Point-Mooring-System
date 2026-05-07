@@ -8,6 +8,9 @@ from dataclasses import dataclass
 import threading
 import time
 from .communication.protocol import CommandType, MessageType
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 
 class InteractionGateway:
@@ -47,7 +50,7 @@ class InteractionGateway:
         self._current_control_target = None
         self._init_default_control_target()
 
-        print("交互网关初始化完成")
+        log.success("交互网关初始化完成")
 
     def _init_default_control_target(self):
         """初始化默认控制目标"""
@@ -74,7 +77,7 @@ class InteractionGateway:
         self.state_pusher_thread = threading.Thread(target=self._state_pusher_loop, daemon=True)
         self.state_pusher_thread.start()
         
-        print("交互网关已启动")
+        log.success("交互网关已启动")
     
     def stop(self) -> None:
         """停止网关"""
@@ -87,7 +90,7 @@ class InteractionGateway:
         if self.state_pusher_thread:
             self.state_pusher_thread.join(timeout=2.0)
         
-        print("交互网关已停止")
+        log.info("交互网关已停止")
     
     def handle_client_command(self, command: Dict) -> Optional[Dict]:
         """
@@ -171,7 +174,7 @@ class InteractionGateway:
         """处理路径加载"""
         waypoints = payload.get('waypoints', [])
         self.target_waypoints = waypoints
-        print(f"收到路径: {len(waypoints)} 个路径点")
+        log.info(f"收到路径: {len(waypoints)} 个路径点")
 
         from control.utils.data_structs import PathWaypoint, ControlTarget, ControlMode
         wp_objects = [PathWaypoint(**wp) for wp in waypoints]
@@ -242,7 +245,7 @@ class InteractionGateway:
                 self.control_api.update_controller_params(params)
             return True
         except Exception as e:
-            print(f"参数更新失败: {e}")
+            log.error(f"参数更新失败: {e}")
             return False
     
     def _control_loop(self):
@@ -299,7 +302,7 @@ class InteractionGateway:
                 self.current_motor_torques = motor_torques
 
             except Exception as e:
-                print(f"控制循环错误: {e}")
+                log.error(f"控制循环错误: {e}")
 
             time.sleep(dt)
     
@@ -336,7 +339,7 @@ class InteractionGateway:
                         self.ws_runner.broadcast_state(state_dict)
 
             except Exception as e:
-                print(f"状态推送错误: {e}")
+                log.error(f"状态推送错误: {e}")
 
             time.sleep(dt)
     
@@ -381,10 +384,10 @@ class InteractionGateway:
         
         # 默认锚点位置（如果配置中没有定义）
         default_anchors = [
-            [-75.0, -75.0],
-            [75.0, -75.0],
-            [-75.0, 75.0],
-            [75.0, 75.0]
+            [-150.0, -150.0],
+            [150.0, -150.0],
+            [-150.0, 150.0],
+            [150.0, 150.0]
         ]
         
         if hasattr(vessel_params, 'anchor_points'):
@@ -414,8 +417,10 @@ class InteractionGateway:
                     vy = sensor_data.get('vy', 0.0)
                     omega = sensor_data.get('omega', 0.0)
                     return VesselState(x, y, theta, vx, vy, omega)
+            else:
+                log.warning("未连接到PLC Modbus Server， 无法读取船体状态")
         except Exception as e:
-            print(f"读取船体状态失败: {e}")
+                log.error(f"读取船体状态失败: {e}")
         
         # 返回默认状态
         return VesselState(*default_state)
@@ -441,7 +446,7 @@ class InteractionGateway:
             
             return MotorState(torques, tensions)
         except Exception as e:
-            print(f"读取电机状态失败: {e}")
+            log.error(f"读取电机状态失败: {e}")
         
         return MotorState(default_torques, default_tensions)
     
@@ -458,7 +463,7 @@ class InteractionGateway:
                 self.trajectory_history = []
                 return self.trajectory_history
         except Exception as e:
-            print(f"读取当前轨迹失败: {e}")
+            log.error(f"读取当前轨迹失败: {e}")
             return []
     
     def set_control_api(self, control_api):

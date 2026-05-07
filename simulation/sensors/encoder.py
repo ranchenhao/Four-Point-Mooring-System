@@ -8,6 +8,9 @@ from typing import List
 from config.params import sensor_params, rope_params, vessel_params
 from utils.rotation import rotation_matrix_2d
 from dynamics.rope_model import RopeModel
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 class EncoderSensor:
     """编码器传感器类"""
@@ -27,9 +30,9 @@ class EncoderSensor:
         # 绳索模型
         self.rope_model = RopeModel()
         
-        print(f"编码器传感器初始化完成")
-        print(f"绳长测量噪声: {self.std}m")
-        print(f"初始绳长: {self.initial_lengths}")
+        log.success("编码器传感器初始化完成")
+        log.debug(f"绳长测量噪声: {self.std}m")
+        log.debug(f"初始绳长: {self.initial_lengths}")
     
     def get_measurements(self, state: np.ndarray) -> np.ndarray:
         """
@@ -229,44 +232,42 @@ class EncoderArray:
 
 def test_encoder_sensor():
     """测试编码器传感器"""
-    print("=== 编码器传感器测试 ===")
+    log.info("=== 编码器传感器测试 ===")
     
-    # 创建编码器传感器
     encoder = EncoderSensor()
     
-    # 测试状态
     test_state = np.array([10.0, 5.0, 0.1, 0.0, 0.0, 0.0])
     previous_state = np.array([9.9, 4.9, 0.1, 0.0, 0.0, 0.0])
     
-    print("测试绳长测量:")
+    log.info("测试绳长测量:")
     lengths = encoder.get_measurements(test_state)
-    print(f"绳索长度: {lengths}")
+    log.debug(f"绳索长度: {lengths}")
     
-    print("\n测试长度变化:")
+    log.info("测试长度变化:")
     length_change = encoder.get_length_change(test_state, previous_state)
-    print(f"绳索长度变化: {length_change}")
+    log.debug(f"绳索长度变化: {length_change}")
     
-    print("\n测试长度速度:")
+    log.info("测试长度速度:")
     length_velocity = encoder.get_length_velocity(test_state, previous_state, 0.1)
-    print(f"绳索长度速度: {length_velocity}")
+    log.debug(f"绳索长度速度: {length_velocity}")
     
-    print("\n测试测量验证:")
+    log.info("测试测量验证:")
     is_valid = encoder.validate_measurements(lengths)
-    print(f"测量有效: {is_valid}")
+    log.debug(f"测量有效: {is_valid}")
     
-    print("\n测试张力估计:")
-    stiffness = 1e6  # 绳索刚度 [N/m]
+    log.info("测试张力估计:")
+    stiffness = 1e6
     tension_estimates = encoder.get_rope_tension_estimate(lengths, stiffness)
-    print(f"张力估计: {tension_estimates}")
+    log.debug(f"张力估计: {tension_estimates}")
     
-    print("\n测试断裂检测:")
+    log.info("测试断裂检测:")
     breakage_status = encoder.detect_rope_breakage(lengths)
-    print(f"绳索断裂状态: {breakage_status}")
+    log.debug(f"绳索断裂状态: {breakage_status}")
     
-    print("\n测试测量统计:")
+    log.info("测试测量统计:")
     stats = encoder.get_measurement_statistics(test_state, 1000)
     for key, value in stats.items():
-        print(f"  {key}: {value:.4f}")
+        log.debug(f"  {key}: {value:.4f}")
 
 if __name__ == "__main__":
     test_encoder_sensor()

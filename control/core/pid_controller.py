@@ -6,6 +6,9 @@ PID控制器
 import numpy as np
 from typing import Tuple, Dict
 from config import controller_params
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 class PIDController:
     """PID控制器类"""
@@ -35,8 +38,8 @@ class PIDController:
         self.max_error = 0.0
         self.error_history = []
         
-        print(f"{name} PID控制器初始化完成")
-        print(f"Kp={self.kp}, Ki={self.ki}, Kd={self.kd}")
+        log.success(f"{name} PID控制器初始化完成")
+        log.debug(f"Kp={self.kp}, Ki={self.ki}, Kd={self.kd}")
     
     def reset(self):
         """重置控制器状态"""
@@ -46,7 +49,7 @@ class PIDController:
         self.total_error = 0.0
         self.max_error = 0.0
         self.error_history = []
-        print(f"{self.name} PID控制器已重置")
+        log.info(f"{self.name} PID控制器已重置")
     
     def update(self, current_value: float, target_value: float, current_time: float) -> float:
         """
@@ -198,8 +201,8 @@ class PIDController:
         self.output_limit = new_params.get('output_limit', self.output_limit)
         self.integral_limit = new_params.get('integral_limit', self.integral_limit)
         
-        print(f"{self.name} PID控制器参数已更新")
-        print(f"新参数: Kp={self.kp}, Ki={self.ki}, Kd={self.kd}")
+        log.info(f"{self.name} PID控制器参数已更新")
+        log.debug(f"新参数: Kp={self.kp}, Ki={self.ki}, Kd={self.kd}")
 
 class PositionPIDController:
     """位置PID控制器类"""
@@ -412,7 +415,7 @@ class TripleDOFPIDController:
 
 def test_pid_controller():
     """测试PID控制器"""
-    print("=== PID控制器测试 ===")
+    log.info("=== PID控制器测试 ===")
     
     # 创建PID控制器
     pid = PIDController('Test', {'kp': 1.0, 'ki': 0.1, 'kd': 0.5, 'output_limit': 10.0, 'integral_limit': 5.0})
@@ -422,23 +425,20 @@ def test_pid_controller():
     target = 1.0
     current = 0.0
     
-    print("测试阶跃响应:")
+    log.info("测试阶跃响应:")
     for t in time_points:
         output = pid.update(current, target, t)
-        current += output * 0.1  # 简单积分
+        current += output * 0.1
         
-        if t % 1.0 < 0.1:  # 每秒打印一次
-            print(f"t={t:.1f}, current={current:.3f}, output={output:.3f}")
+        if t % 1.0 < 0.1:
+            log.debug(f"t={t:.1f}, current={current:.3f}, output={output:.3f}")
     
-    # 测试性能指标
     metrics = pid.get_performance_metrics()
-    print(f"\n性能指标: {metrics}")
+    log.info(f"性能指标: {metrics}")
     
-    # 测试三自由度控制器
-    print("\n测试三自由度控制器:")
+    log.info("测试三自由度控制器:")
     triple_pid = TripleDOFPIDController()
     
-    # 模拟轨迹跟踪
     for i in range(10):
         current_state = np.array([i*0.1, i*0.05, i*0.01, 0.1, 0.05, 0.01])
         target_state = np.array([i*0.1 + 0.1, i*0.05, 0.0, 0.0, 0.0, 0.0])
@@ -446,7 +446,7 @@ def test_pid_controller():
         control_output, components = triple_pid.update(current_state, target_state, i*0.1)
         
         if i % 5 == 0:
-            print(f"Step {i}: Control={control_output}, Error={components['position']['x']['error']:.3f}")
+            log.debug(f"Step {i}: Control={control_output}, Error={components['position']['x']['error']:.3f}")
 
 if __name__ == "__main__":
     test_pid_controller()

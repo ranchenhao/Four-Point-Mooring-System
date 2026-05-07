@@ -3,13 +3,15 @@ ModbusTCP客户端实现
 与仿真服务器或真实PLC通信
 """
 
-import logging
 import time
 from typing import Dict, Optional, List, Tuple
 import numpy as np
 from pymodbus.client import ModbusTcpClient
 from pymodbus.exceptions import ModbusException
 from .protocol import ModbusRegisterMap
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 
 class ModbusClient:
@@ -41,12 +43,9 @@ class ModbusClient:
         self.client: Optional[ModbusTcpClient] = None
         self.is_connected = False
         self.last_error = None
-        self.reconnect_interval = 2.0  # 重连间隔
+        self.reconnect_interval = 2.0
         
-        logging.basicConfig(level=logging.INFO)
-        self.logger = logging.getLogger(__name__)
-        
-        self.logger.info(f"Modbus客户端初始化完成 ({host}:{port})")
+        log.success(f"Modbus客户端初始化完成 ({host}:{port})")
     
     def connect(self) -> bool:
         """
@@ -65,18 +64,18 @@ class ModbusClient:
             if self.client.connect():
                 self.is_connected = True
                 self.last_error = None
-                self.logger.info(f"成功连接到Modbus服务器: {self.host}:{self.port}")
+                log.success(f"成功连接到Modbus服务器: {self.host}:{self.port}")
                 return True
             else:
                 self.is_connected = False
                 self.last_error = "Connection failed"
-                self.logger.error(f"连接Modbus服务器失败: {self.host}:{self.port}")
+                log.error(f"连接Modbus服务器失败: {self.host}:{self.port}")
                 return False
                 
         except Exception as e:
             self.is_connected = False
             self.last_error = str(e)
-            self.logger.error(f"连接Modbus服务器时出错: {e}")
+            log.error(f"连接Modbus服务器时出错: {e}")
             return False
     
     def disconnect(self):
@@ -84,7 +83,7 @@ class ModbusClient:
         if self.client:
             self.client.close()
             self.is_connected = False
-            self.logger.info("Modbus客户端已断开连接")
+            log.info("Modbus客户端已断开连接")
     
     def reconnect(self) -> bool:
         """
@@ -134,11 +133,11 @@ class ModbusClient:
                 return state
             else:
                 self.last_error = response
-                self.logger.warning(f"读取船体状态失败: {response}")
+                log.warning(f"读取船体状态失败: {response}")
                 return None
         except Exception as e:
             self.last_error = str(e)
-            self.logger.error(f"读取船体状态时出错: {e}")
+            log.error(f"读取船体状态时出错: {e}")
             return None
     
     def read_sensor_data(self) -> Optional[Dict]:
@@ -198,9 +197,9 @@ class ModbusClient:
             
         except Exception as e:
             import traceback
-            traceback.print_exc()
+            log.error(traceback.format_exc())
             self.last_error = str(e)
-            self.logger.error(f"读取传感器数据时出错: {e}")
+            log.error(f"读取传感器数据时出错: {e}")
             return None
     
     def _read_input_registers(self, address: int, float_count: int) -> Optional[np.ndarray]:
@@ -249,16 +248,16 @@ class ModbusClient:
             )
             
             if not response.isError():
-                self.logger.debug(f"写入电机扭矩: {torques}")
+                log.debug(f"写入电机扭矩: {torques}")
                 return True
             else:
                 self.last_error = response
-                self.logger.warning(f"写入电机扭矩失败: {response}")
+                log.warning(f"写入电机扭矩失败: {response}")
                 return False
                 
         except Exception as e:
             self.last_error = str(e)
-            self.logger.error(f"写入电机扭矩时出错: {e}")
+            log.error(f"写入电机扭矩时出错: {e}")
             return False
     
     def write_control_mode(self, mode: int) -> bool:
@@ -281,16 +280,16 @@ class ModbusClient:
             )
             
             if not response.isError():
-                self.logger.debug(f"写入控制模式: {mode}")
+                log.debug(f"写入控制模式: {mode}")
                 return True
             else:
                 self.last_error = response
-                self.logger.warning(f"写入控制模式失败: {response}")
+                log.warning(f"写入控制模式失败: {response}")
                 return False
                 
         except Exception as e:
             self.last_error = str(e)
-            self.logger.error(f"写入控制模式时出错: {e}")
+            log.error(f"写入控制模式时出错: {e}")
             return False
     
     def _encode_float32_array(self, float_array: np.ndarray) -> List[int]:
@@ -372,5 +371,5 @@ class ModbusClient:
             )
             return not response.isError()
         except Exception as e:
-            self.logger.error(f"连接测试失败: {e}")
+            log.error(f"连接测试失败: {e}")
             return False

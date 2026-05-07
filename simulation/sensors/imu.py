@@ -7,6 +7,9 @@ import numpy as np
 from typing import Tuple
 from config.params import sensor_params, vessel_params
 from utils.rotation import rotation_matrix_2d
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 class IMUSensor:
     """IMU传感器类"""
@@ -24,10 +27,10 @@ class IMUSensor:
         # 重力加速度
         self.g = 9.81  # [m/s²]
         
-        print(f"IMU传感器初始化完成")
-        print(f"角速度噪声: {self.omega_std} rad/s")
-        print(f"加速度噪声: {self.accel_std} m/s²")
-        print(f"陀螺零偏: {self.gyro_bias:.6f} rad/s")
+        log.success("IMU传感器初始化完成")
+        log.debug(f"角速度噪声: {self.omega_std} rad/s")
+        log.debug(f"加速度噪声: {self.accel_std} m/s²")
+        log.debug(f"陀螺零偏: {self.gyro_bias:.6f} rad/s")
     
     def get_measurements(self, state: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
         """
@@ -179,40 +182,38 @@ class IMUSensor:
 
 def test_imu_sensor():
     """测试IMU传感器"""
-    print("=== IMU传感器测试 ===")
+    log.info("=== IMU传感器测试 ===")
     
-    # 创建IMU传感器
     imu = IMUSensor()
     
-    # 测试状态
-    test_state = np.array([0.0, 0.0, 0.0, 1.0, 0.0, 0.1])  # 有速度和角速度
+    test_state = np.array([0.0, 0.0, 0.0, 1.0, 0.0, 0.1])
     
-    print("测试IMU测量:")
+    log.info("测试IMU测量:")
     accel, omega = imu.get_measurements(test_state)
-    print(f"加速度(船体系): {accel}")
-    print(f"角速度: {omega:.4f} rad/s")
+    log.debug(f"加速度(船体系): {accel}")
+    log.debug(f"角速度: {omega:.4f} rad/s")
     
     accel_world = imu.get_acceleration_world(test_state)
-    print(f"加速度(世界系): {accel_world}")
+    log.debug(f"加速度(世界系): {accel_world}")
     
-    print("\n测试零偏补偿:")
+    log.info("测试零偏补偿:")
     compensated_omega = imu.compensate_bias(omega)
-    print(f"原始角速度: {omega:.4f}")
-    print(f"补偿后角速度: {compensated_omega:.4f}")
+    log.debug(f"原始角速度: {omega:.4f}")
+    log.debug(f"补偿后角速度: {compensated_omega:.4f}")
     
-    print("\n测试测量验证:")
+    log.info("测试测量验证:")
     is_valid = imu.validate_measurements(accel, omega)
-    print(f"测量有效: {is_valid}")
+    log.debug(f"测量有效: {is_valid}")
     
-    print("\n测试零偏更新:")
-    print(f"更新前零偏: {imu.gyro_bias:.6f}")
+    log.info("测试零偏更新:")
+    log.debug(f"更新前零偏: {imu.gyro_bias:.6f}")
     imu.update_gyro_bias(0.1)
-    print(f"更新后零偏: {imu.gyro_bias:.6f}")
+    log.debug(f"更新后零偏: {imu.gyro_bias:.6f}")
     
-    print("\n测试测量统计:")
+    log.info("测试测量统计:")
     stats = imu.get_measurement_statistics(test_state, 1000)
     for key, value in stats.items():
-        print(f"  {key}: {value:.4f}")
+        log.debug(f"  {key}: {value:.4f}")
 
 if __name__ == "__main__":
     test_imu_sensor()

@@ -7,6 +7,9 @@ import numpy as np
 from typing import Tuple, List
 from config.params import sensor_params, vessel_params, rope_params
 from utils.rotation import rotation_matrix_2d
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 class AngleSensor:
     """角度传感器类"""
@@ -23,9 +26,9 @@ class AngleSensor:
         # 船体角位置
         self.corners = vessel_params.corners
         
-        print(f"角度传感器初始化完成")
-        print(f"传感器数量: {len(self.positions)}")
-        print(f"角度噪声标准差: {np.rad2deg(self.std):.2f}°")
+        log.success("角度传感器初始化完成")
+        log.debug(f"传感器数量: {len(self.positions)}")
+        log.debug(f"角度噪声标准差: {np.rad2deg(self.std):.2f}°")
     
     def get_measurements(self, state: np.ndarray) -> np.ndarray:
         """
@@ -280,35 +283,31 @@ class AngleSensorArray:
 
 def test_angle_sensor():
     """测试角度传感器"""
-    print("=== 角度传感器测试 ===")
+    log.info("=== 角度传感器测试 ===")
     
-    # 创建角度传感器
     angle_sensor = AngleSensor()
     
-    # 测试状态
     test_state = np.array([10.0, 5.0, 0.1, 0.0, 0.0, 0.0])
     
-    print("测试角度测量:")
+    log.info("测试角度测量:")
     h_angles, v_angles = angle_sensor.get_measurements(test_state)
-    print(f"水平角度 (deg): {np.rad2deg(h_angles)}")
-    print(f"垂直角度 (deg): {np.rad2deg(v_angles)}")
+    log.debug(f"水平角度 (deg): {np.rad2deg(h_angles)}")
+    log.debug(f"垂直角度 (deg): {np.rad2deg(v_angles)}")
     
-    # 测试从角度计算单位向量
     unit_vectors = angle_sensor.get_unit_vectors_from_angles(h_angles, v_angles)
-    print(f"\n单位向量:\n{unit_vectors}")
+    log.debug(f"单位向量:\n{unit_vectors}")
     
-    # 测试从角度估计绳长
     lengths = angle_sensor.get_rope_lengths_from_angles(h_angles, v_angles)
-    print(f"\n绳索长度: {lengths}")
+    log.debug(f"绳索长度: {lengths}")
     
-    print("\n测试测量验证:")
+    log.info("测试测量验证:")
     is_valid = angle_sensor.validate_measurements(h_angles, v_angles)
-    print(f"测量有效: {is_valid}")
+    log.debug(f"测量有效: {is_valid}")
     
-    print("\n测试测量统计:")
+    log.info("测试测量统计:")
     stats = angle_sensor.get_measurement_statistics(test_state, 1000)
     for key, value in stats.items():
-        print(f"  {key}: {np.rad2deg(value):.2f}°")
+        log.debug(f"  {key}: {np.rad2deg(value):.2f}°")
 
 if __name__ == "__main__":
     test_angle_sensor()

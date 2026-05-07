@@ -6,6 +6,9 @@
 import numpy as np
 from typing import Tuple, List, Dict
 from ..utils.rotation import rotation_matrix_2d
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 class RopeModel:
     """绳索张力模型类"""
@@ -20,7 +23,7 @@ class RopeModel:
         # 默认参数
         default_params = {
             'anchor_depth': 10.0,
-            'anchor_offset': 75.0,
+            'anchor_offset': 150.0,
             'rope_stiffness': 1e6,
             'rope_damping': 1e4,
             'max_tension': 50000.0,
@@ -55,9 +58,9 @@ class RopeModel:
         # 计算初始绳长
         self.initial_lengths = self._calculate_initial_lengths()
         
-        print("绳索张力模型初始化完成")
-        print(f"最大张力: {self.max_tension}N")
-        print(f"锚点位置:\n{self.anchor_positions}")
+        log.success("绳索张力模型初始化完成")
+        log.debug(f"最大张力: {self.max_tension}N")
+        log.debug(f"锚点位置:\n{self.anchor_positions}")
     
     def _calculate_initial_lengths(self):
         """计算初始绳长"""
@@ -355,42 +358,38 @@ class RopeModel:
 
 def test_rope_model():
     """测试绳索张力模型"""
-    print("=== 绳索张力模型测试 ===")
+    log.info("=== 绳索张力模型测试 ===")
     
-    # 创建绳索模型
     rope_model = RopeModel()
     
-    # 测试状态（偏离原点）
     test_state = np.array([10.0, 5.0, 0.1, 0.0, 0.0, 0.0])
-    
-    # 测试张力
     test_tensions = np.array([5000.0, 5000.0, 5000.0, 5000.0])
     
-    print("测试绳索长度计算:")
+    log.info("测试绳索长度计算:")
     lengths = rope_model.calculate_rope_lengths(test_state)
-    print(f"绳索长度: {lengths}")
+    log.debug(f"绳索长度: {lengths}")
     
-    print("\n测试绳索单位向量:")
+    log.info("测试绳索单位向量:")
     unit_vectors = rope_model.calculate_rope_unit_vectors(test_state)
-    print(f"绳索单位向量:\n{unit_vectors}")
+    log.debug(f"绳索单位向量:\n{unit_vectors}")
     
-    print("\n测试力和力矩计算:")
+    log.info("测试力和力矩计算:")
     force, moment = rope_model.calculate_forces(test_state, test_tensions)
-    print(f"绳索总力: {force}")
-    print(f"绳索总力矩: {moment}")
+    log.debug(f"绳索总力: {force}")
+    log.debug(f"绳索总力矩: {moment}")
     
-    print("\n测试张力约束:")
+    log.info("测试张力约束:")
     is_valid = rope_model.check_tension_constraints(test_tensions)
-    print(f"张力约束满足: {is_valid}")
+    log.debug(f"张力约束满足: {is_valid}")
     
-    print("\n测试张力统计:")
+    log.info("测试张力统计:")
     stats = rope_model.get_tension_statistics(test_tensions)
-    print(f"张力统计: {stats}")
+    log.debug(f"张力统计: {stats}")
     
-    print("\n测试绳索角度计算:")
+    log.info("测试绳索角度计算:")
     h_angles, v_angles = rope_model.calculate_rope_angles(test_state)
-    print(f"水平角度 (deg): {np.rad2deg(h_angles)}")
-    print(f"垂直角度 (deg): {np.rad2deg(v_angles)}")
+    log.debug(f"水平角度 (deg): {np.rad2deg(h_angles)}")
+    log.debug(f"垂直角度 (deg): {np.rad2deg(v_angles)}")
 
 if __name__ == "__main__":
     test_rope_model()

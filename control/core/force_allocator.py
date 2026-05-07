@@ -5,9 +5,12 @@
 
 import numpy as np
 from typing import Tuple, Dict, TYPE_CHECKING
+from common.logger import get_logger
 
 if TYPE_CHECKING:
     from ..dynamics.rope_model import RopeModel
+
+log = get_logger(__name__)
 
 
 class ForceAllocator:
@@ -52,7 +55,7 @@ class ForceAllocator:
         
         self._compute_force_matrix()
         
-        print(f"力分配器初始化完成，方法: {method}")
+        log.success(f"力分配器初始化完成，方法: {method}")
     
     def _compute_force_matrix(self):
         """计算力影响矩阵"""
@@ -178,7 +181,7 @@ class PseudoInverseAllocator(ForceAllocator):
     
     def __init__(self, weights: np.ndarray = None, rope_model=None):
         super().__init__(weights, rope_model, 'pseudo_inverse')
-        print("伪逆法力分配器初始化完成")
+        log.success("伪逆法力分配器初始化完成")
     
     def allocate(self, desired_force: np.ndarray, desired_moment: float, 
                  current_tensions: np.ndarray = None) -> np.ndarray:
@@ -195,7 +198,7 @@ class QuadraticProgrammingAllocator(PseudoInverseAllocator):
         super().__init__(weights, rope_model)
         self.method = 'quadratic_programming'
         self.moment_weight = 0.01
-        print("二次规划力分配器初始化完成")
+        log.success("二次规划力分配器初始化完成")
     
     def allocate(self, desired_force: np.ndarray, desired_moment: float, 
                  current_tensions: np.ndarray = None) -> np.ndarray:
@@ -206,7 +209,7 @@ class QuadraticProgrammingAllocator(PseudoInverseAllocator):
             return super().allocate(desired_force, desired_moment, current_tensions)
         
         if not self._is_force_feasible(desired_force, desired_moment):
-            print(f"QP跳过: 期望力矩 {desired_moment:.0f}N·m 超出可达工作空间")
+            log.warning(f"QP跳过: 期望力矩 {desired_moment:.0f}N·m 超出可达工作空间")
             return super().allocate(desired_force, desired_moment, current_tensions)
         
         def objective(tensions):
@@ -238,9 +241,9 @@ class QuadraticProgrammingAllocator(PseudoInverseAllocator):
             return result.x
         else:
             if "bounds" in result.message.lower():
-                print("QP失败: 请求的力矩超出可达工作空间")
+                log.warning("QP失败: 请求的力矩超出可达工作空间")
             else:
-                print(f"QP求解失败: {result.message}")
+                log.error(f"QP求解失败: {result.message}")
             return super().allocate(desired_force, desired_moment, current_tensions)
     
     def _is_force_feasible(self, desired_force: np.ndarray, desired_moment: float) -> bool:
@@ -281,7 +284,7 @@ class WeightedForceAllocator:
         else:
             raise ValueError(f"不支持的分配方法: {method}")
         
-        print(f"加权力分配器初始化完成，方法: {method}")
+        log.success(f"加权力分配器初始化完成，方法: {method}")
     
     def allocate(self, desired_force: np.ndarray, desired_moment: float, 
                  current_tensions: np.ndarray = None,
@@ -319,7 +322,7 @@ class WeightedForceAllocator:
 
 def test_force_allocator():
     """测试力分配器"""
-    print("=== 力分配器测试 ===")
+    log.info("=== 力分配器测试 ===")
     
     allocator = WeightedForceAllocator('weighted_pseudo_inverse')
     
@@ -331,20 +334,20 @@ def test_force_allocator():
         ([10000, 5000], 50000),
     ]
     
-    print("\n测试力分配性能:")
+    log.info("测试力分配性能:")
     for i, (force, moment) in enumerate(test_cases):
-        print(f"\n测试案例 {i+1}: F={force}, M={moment}")
+        log.debug(f"测试案例 {i+1}: F={force}, M={moment}")
         tensions, validation = allocator.allocate(np.array(force), moment)
-        print(f"分配张力: {tensions}")
-        print(f"约束检查: Min={np.min(tensions):.1f}, Max={np.max(tensions):.1f}")
-        print(f"力误差: {validation['force_error']:.1f}N")
-        print(f"力矩误差: {validation['moment_error']:.1f}N·m")
+        log.debug(f"分配张力: {tensions}")
+        log.debug(f"约束检查: Min={np.min(tensions):.1f}, Max={np.max(tensions):.1f}")
+        log.debug(f"力误差: {validation['force_error']:.1f}N")
+        log.debug(f"力矩误差: {validation['moment_error']:.1f}N·m")
     
-    print("\n\n测试二次规划分配器:")
+    log.info("测试二次规划分配器:")
     qp_allocator = WeightedForceAllocator('quadratic_programming')
     force, moment = [2000, 1000], 15000
     tensions_qp, validation_qp = qp_allocator.allocate(np.array(force), moment)
-    print(f"QP分配张力: {tensions_qp}")
+    log.debug(f"QP分配张力: {tensions_qp}")
 
 
 if __name__ == "__main__":

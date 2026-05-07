@@ -5,6 +5,9 @@
 
 import numpy as np
 from typing import Tuple
+from common.logger import get_logger
+
+log = get_logger(__name__)
 
 def rotation_matrix_2d(theta: float) -> np.ndarray:
     """
@@ -236,34 +239,30 @@ def interpolate_angle(start_angle: float, end_angle: float, t: float) -> float:
 
 def test_rotation_functions():
     """测试旋转函数"""
-    print("=== 旋转函数测试 ===")
+    log.info("=== 旋转函数测试 ===")
     
-    # 测试2D旋转矩阵
-    theta = np.pi / 4  # 45度
+    theta = np.pi / 4
     R2d = rotation_matrix_2d(theta)
-    print(f"2D旋转矩阵 ({np.rad2deg(theta):.1f}°):")
-    print(R2d)
+    log.debug(f"2D旋转矩阵 ({np.rad2deg(theta):.1f}°):")
+    log.debug(f"{R2d}")
     
-    # 测试角度包裹
     test_angles = [0, np.pi/2, np.pi, 3*np.pi/2, 2*np.pi]
-    print("\n角度包裹测试:")
+    log.info("角度包裹测试:")
     for angle in test_angles:
         wrapped = wrap_angle(angle)
-        print(f"{angle:.2f} -> {wrapped:.2f} ({np.rad2deg(wrapped):.1f}°)")
+        log.debug(f"{angle:.2f} -> {wrapped:.2f} ({np.rad2deg(wrapped):.1f}°)")
     
-    # 测试向量夹角
     v1 = np.array([1, 0])
     v2 = np.array([0, 1])
     angle = angle_between_vectors(v1, v2)
-    print(f"\n向量夹角测试:")
-    print(f"v1={v1}, v2={v2}, 夹角={np.rad2deg(angle):.1f}°")
+    log.info("向量夹角测试:")
+    log.debug(f"v1={v1}, v2={v2}, 夹角={np.rad2deg(angle):.1f}°")
     
-    # 测试归一化
     v = np.array([3, 4])
     v_normalized = normalize_vector(v)
-    print(f"\n向量归一化测试:")
-    print(f"原始向量: {v}, 长度: {np.linalg.norm(v):.2f}")
-    print(f"归一化向量: {v_normalized}, 长度: {np.linalg.norm(v_normalized):.2f}")
+    log.info("向量归一化测试:")
+    log.debug(f"原始向量: {v}, 长度: {np.linalg.norm(v):.2f}")
+    log.debug(f"归一化向量: {v_normalized}, 长度: {np.linalg.norm(v_normalized):.2f}")
 
 if __name__ == "__main__":
     test_rotation_functions()
