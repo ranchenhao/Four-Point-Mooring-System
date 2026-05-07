@@ -20,6 +20,7 @@ class CommandType(Enum):
     MANUAL_CONTROL = "manual_control"
     UPDATE_PARAMS = "update_params"
     GET_STATUS = "get_status"
+    GET_PARAMS = "get_params"
 
 
 class MessageType(Enum):

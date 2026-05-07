@@ -25,7 +25,11 @@ class MarineControlApp {
         
         this.isSystemRunning = false;
         this.currentMode = 'MANUAL';
-        
+
+        this._maxVelocity = 2.0;
+        this._maxAngularVelocity = 1.0;
+        this._paramsFetched = false;
+
         this.init();
     }
     
@@ -167,7 +171,35 @@ class MarineControlApp {
     registerConnectionHandlers() {
         this.wsClient.onConnection((isConnected) => {
             this.updateConnectionStatus(isConnected);
+            if (isConnected) {
+                this.fetchParamsConfig();
+            }
         });
+    }
+
+    /**
+     * 获取参数配置
+     */
+    fetchParamsConfig() {
+        if (!this.wsClient || !this.wsClient.isConnected() || this._paramsFetched) return;
+
+        this._paramsFetched = true;
+        this.wsClient.getParams();
+        this.wsClient.onResponse((data) => {
+            if (data.data && data.data.data && data.data.data.velocity) {
+                this.validator.setConfigFromServer(data.data.data);
+                this.updateJoystickLimits(data.data.data.velocity);
+            }
+        });
+    }
+
+    /**
+     * 更新摇杆限制
+     * @param {Object} velocityConfig - 速度配置
+     */
+    updateJoystickLimits(velocityConfig) {
+        this._maxVelocity = velocityConfig.max_velocity || 2.0;
+        this._maxAngularVelocity = velocityConfig.max_angular_velocity || 1.0;
     }
     
     /**
@@ -333,14 +365,12 @@ class MarineControlApp {
         if (this.currentMode !== 'MANUAL' || !this.isSystemRunning) {
             return;
         }
-        
-        // 转换为速度命令 (假设最大速度为2 m/s)
-        const maxVelocity = 2.0;
+
         const velocityCmd = {
-            x: x * maxVelocity,
-            y: y * maxVelocity
+            x: x * this._maxVelocity,
+            y: y * this._maxVelocity
         };
-        
+
         this.sendManualCommand(velocityCmd);
     }
     
@@ -352,11 +382,9 @@ class MarineControlApp {
         if (this.currentMode !== 'MANUAL' || !this.isSystemRunning) {
             return;
         }
-        
-        // 转换为角速度命令 (假设最大角速度为1 rad/s)
-        const maxAngularVelocity = 1.0;
-        const headingCmd = value * maxAngularVelocity;
-        
+
+        const headingCmd = value * this._maxAngularVelocity;
+
         this.sendManualCommand(null, headingCmd);
     }
     

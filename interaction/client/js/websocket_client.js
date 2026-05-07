@@ -182,7 +182,11 @@ export class WebSocketClient {
     updateParams(params) {
         return this.sendCommand('update_params', params);
     }
-    
+
+    getParams() {
+        return this.sendCommand('get_params', {});
+    }
+
     getStatus() {
         return this.sendCommand('get_status', {});
     }

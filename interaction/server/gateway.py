@@ -14,6 +14,7 @@ from .communication.websocket_server import WebSocketServerRunner
 from common.logger import get_logger
 from common.data_structs import ControlTarget, ControlMode, SensorData, PathWaypoint
 from config import vessel_params
+from config import controller_params
 
 log = get_logger(__name__)
 
@@ -125,6 +126,8 @@ class InteractionGateway:
             return self._handle_manual_control(payload)
         elif command_type == CommandType.UPDATE_PARAMS.value:
             return self._handle_update_params(payload)
+        elif command_type == CommandType.GET_PARAMS.value:
+            return self._handle_get_params(payload)
         elif command_type == CommandType.GET_STATUS.value:
             return self._handle_get_status(payload)
         else:
@@ -217,6 +220,40 @@ class InteractionGateway:
         """处理参数更新"""
         self.control_api.update_controller_params(payload)
         return {'status': 'success'}
+    
+    def _handle_get_params(self, payload: Dict) -> Dict:
+        """处理参数范围查询"""
+        return {
+            'status': 'success',
+            'data': {
+                'velocity': {
+                    'max_velocity': vessel_params.max_velocity,
+                    'max_angular_velocity': vessel_params.max_angular_velocity,
+                    'min_velocity': 0.0
+                },
+                'motor': {
+                    'max_torque': {'min': 0, 'max': controller_params.motor_max_torque},
+                    'max_speed': {'min': 0, 'max': controller_params.motor_max_speed}
+                },
+                'pid': {
+                    'x': {
+                        'kp': {'min': 0, 'max': controller_params.pid_x['output_limit']},
+                        'ki': {'min': 0, 'max': controller_params.pid_x['output_limit']},
+                        'kd': {'min': 0, 'max': controller_params.pid_x['output_limit']}
+                    },
+                    'y': {
+                        'kp': {'min': 0, 'max': controller_params.pid_y['output_limit']},
+                        'ki': {'min': 0, 'max': controller_params.pid_y['output_limit']},
+                        'kd': {'min': 0, 'max': controller_params.pid_y['output_limit']}
+                    },
+                    'theta': {
+                        'kp': {'min': 0, 'max': controller_params.pid_theta['output_limit']},
+                        'ki': {'min': 0, 'max': controller_params.pid_theta['output_limit']},
+                        'kd': {'min': 0, 'max': controller_params.pid_theta['output_limit']}
+                    }
+                }
+            }
+        }
     
     def _handle_get_status(self, payload: Dict) -> Dict:
         """处理状态查询"""

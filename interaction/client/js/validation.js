@@ -164,6 +164,46 @@ export class InputValidator {
     updateConfig(newConfig) {
         this.config = { ...this.config, ...newConfig };
     }
+
+    /**
+     * 从服务器设置配置
+     * @param {Object} serverConfig - 服务器返回的配置
+     */
+    setConfigFromServer(serverConfig) {
+        if (!serverConfig) return;
+
+        if (serverConfig.velocity) {
+            this.config.maxVelocity = serverConfig.velocity.max_velocity || this.config.maxVelocity;
+            this.config.maxAngularVelocity = serverConfig.velocity.max_angular_velocity || this.config.maxAngularVelocity;
+            this.config.minVelocity = serverConfig.velocity.min_velocity !== undefined ? serverConfig.velocity.min_velocity : this.config.minVelocity;
+        }
+
+        if (serverConfig.motor) {
+            this.config.motor.max_torque = serverConfig.motor.max_torque || this.config.motor.max_torque;
+            this.config.motor.max_speed = serverConfig.motor.max_speed || this.config.motor.max_speed;
+        }
+
+        if (serverConfig.pid) {
+            const pidX = serverConfig.pid.x || {};
+            const pidY = serverConfig.pid.y || {};
+            const pidTheta = serverConfig.pid.theta || {};
+
+            this.config.pid.kp = {
+                min: Math.min(pidX.kp?.min || 0, pidY.kp?.min || 0, pidTheta.kp?.min || 0),
+                max: Math.max(pidX.kp?.max || 100000, pidY.kp?.max || 100000, pidTheta.kp?.max || 100000)
+            };
+            this.config.pid.ki = {
+                min: Math.min(pidX.ki?.min || 0, pidY.ki?.min || 0, pidTheta.ki?.min || 0),
+                max: Math.max(pidX.ki?.max || 100000, pidY.ki?.max || 100000, pidTheta.ki?.max || 100000)
+            };
+            this.config.pid.kd = {
+                min: Math.min(pidX.kd?.min || 0, pidY.kd?.min || 0, pidTheta.kd?.min || 0),
+                max: Math.max(pidX.kd?.max || 200000, pidY.kd?.max || 200000, pidTheta.kd?.max || 200000)
+            };
+        }
+
+        console.log('验证器配置已更新:', this.config);
+    }
 }
 
 /**
