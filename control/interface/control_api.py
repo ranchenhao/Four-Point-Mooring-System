@@ -9,8 +9,8 @@ from ..utils.data_structs import (
     ControlMode, SensorData, PathWaypoint, ControlTarget, 
     ControlOutput, ControllerStatus
 )
-from .controller_engine import ControllerEngine
-from .path_tracker import PathTracker
+from ..core.controller_engine import ControllerEngine
+from ..core.path_tracker import PathTracker
 
 
 class ControlAPI:

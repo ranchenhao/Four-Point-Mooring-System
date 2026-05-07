@@ -123,12 +123,9 @@ class ModbusClient:
             return None
         
         try:
-            reg_start, reg_end = ModbusRegisterMap.get_vessel_state_regs()
-            num_regs = reg_end - reg_start + 1
-            
             response = self.client.read_input_registers(
-                address=reg_start - 1,  # Modbus使用0-based地址
-                count=num_regs
+                address=0,
+                count=24
             )
             
             if not response.isError():
@@ -139,7 +136,6 @@ class ModbusClient:
                 self.last_error = response
                 self.logger.warning(f"读取船体状态失败: {response}")
                 return None
-                
         except Exception as e:
             self.last_error = str(e)
             self.logger.error(f"读取船体状态时出错: {e}")
@@ -170,14 +166,56 @@ class ModbusClient:
                     'omega': vessel_state[5]
                 })
             
-            # 读取额外传感器数据（示例）
-            # IMU数据、角度传感器等可以根据实际寄存器映射添加
+            # 读取GPS+IMU数据 (addr=6, 4 floats)
+            gps_imu = self._read_input_registers(6, 4)
+            if gps_imu is not None:
+                sensor_data.update({
+                    'gps_x': gps_imu[0],
+                    'gps_y': gps_imu[1],
+                    'gps_theta': gps_imu[2],
+                    'imu_omega': gps_imu[3]
+                })
+            
+            # 读取加速度数据 (addr=10, 2 floats)
+            accel_data = self._read_input_registers(10, 2)
+            if accel_data is not None:
+                sensor_data.update({
+                    'imu_accel_x': accel_data[0],
+                    'imu_accel_y': accel_data[1]
+                })
+            
+            # 读取角度传感器 (addr=12, 8 floats)
+            angles_data = self._read_input_registers(12, 8)
+            if angles_data is not None:
+                sensor_data['angles'] = angles_data
+            
+            # 读取编码器数据 (addr=20, 4 floats)
+            encoder_data = self._read_input_registers(20, 4)
+            if encoder_data is not None:
+                sensor_data['rope_lengths'] = encoder_data
             
             return sensor_data
             
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             self.last_error = str(e)
             self.logger.error(f"读取传感器数据时出错: {e}")
+            return None
+    
+    def _read_input_registers(self, address: int, count: int) -> Optional[np.ndarray]:
+        """读取输入寄存器"""
+        try:
+            response = self.client.read_input_registers(
+                address=address,
+                count=count
+            )
+            if not response.isError():
+                regs = response.registers
+                vals = self._decode_float32_array(regs)
+                return vals
+            return None
+        except Exception:
             return None
     
     def write_motor_torques(self, torques: np.ndarray) -> bool:

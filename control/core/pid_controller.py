@@ -5,6 +5,7 @@ PID控制器
 
 import numpy as np
 from typing import Tuple, Dict
+from config import controller_params
 
 class PIDController:
     """PID控制器类"""

@@ -5,7 +5,7 @@
 
 import numpy as np
 from typing import Tuple, List
-from config.params import sensor_params
+from config import sensor_params
 
 class AngleFilter:
     """角度滤波器基类"""

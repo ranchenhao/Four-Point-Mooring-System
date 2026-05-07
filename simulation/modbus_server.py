@@ -156,24 +156,47 @@ class SimulationModbusServer:
             if function_code == 0x04:
                 start_addr = struct.unpack('>H', data[8:10])[0]
                 quantity = struct.unpack('>H', data[10:12])[0]
-                
-                # 获取仿真数据
+
                 if start_addr == 0:
-                    # 船体状态 [x, y, theta, vx, vy, omega]
                     values = self.current_state
+                elif start_addr == 6:
+                    sd = self.sensor_data
+                    values = np.array([
+                        float(sd.get('gps_x', 0.0)),
+                        float(sd.get('gps_y', 0.0)),
+                        float(sd.get('gps_theta', 0.0)),
+                        float(sd.get('imu_omega', 0.0)),
+                    ], dtype=float)
+                elif start_addr == 10:
+                    sd = self.sensor_data
+                    values = np.array([
+                        float(sd.get('imu_accel_x', 0.0)),
+                        float(sd.get('imu_accel_y', 0.0)),
+                    ], dtype=float)
+                elif start_addr == 12:
+                    sd = self.sensor_data
+                    angles = sd.get('angles')
+                    if angles is not None and len(angles) >= quantity:
+                        values = np.array(angles[:quantity], dtype=float)
+                    else:
+                        values = np.zeros(quantity, dtype=float)
+                elif start_addr == 20:
+                    sd = self.sensor_data
+                    rope_lens = sd.get('rope_lengths')
+                    if rope_lens is not None and len(rope_lens) >= quantity:
+                        values = np.array(rope_lens[:quantity], dtype=float)
+                    else:
+                        values = np.zeros(quantity, dtype=float)
                 else:
                     values = np.array([0.0] * quantity)
                 
-                # 编码为 float32
+                # 编码为 float32 (quantity 是请求的浮点数个数，每 float32 需 2 个寄存器)
+                values = values[:min(len(values), quantity)]
                 registers = self._encode_float32_array(values)
-                
-                # 构建响应
-                response = struct.pack('>HHH', transaction_id, 0, 3 + quantity * 2)
-                response += bytes([unit_id, 0x04, quantity * 2])
+                response = struct.pack('>HHH', transaction_id, 0, 3 + len(registers))
+                response += bytes([unit_id, 0x04, len(registers)])
                 response += struct.pack('>' + 'H' * len(registers), *registers)
                 return response
-            
-            # 写多个保持寄存器 (0x10)
             elif function_code == 0x10:
                 start_addr = struct.unpack('>H', data[8:10])[0]
                 quantity = struct.unpack('>H', data[10:12])[0]

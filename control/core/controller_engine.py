@@ -164,13 +164,13 @@ class ControllerEngine:
                 target_state[3:6] = 0.0
         else:
             target_state = estimated_state.copy()
-            
+
             if control_target.manual_velocity_cmd is not None:
-                target_state[0] += control_target.manual_velocity_cmd[0] * 0.1
-                target_state[1] += control_target.manual_velocity_cmd[1] * 0.1
-            
+                target_state[3] = control_target.manual_velocity_cmd[0]
+                target_state[4] = control_target.manual_velocity_cmd[1]
+
             if control_target.manual_heading_cmd is not None:
-                target_state[2] += control_target.manual_heading_cmd * 0.1
+                target_state[5] = control_target.manual_heading_cmd
         
         return self.pid_controller.update(
             estimated_state, target_state, current_time, estimated_state[3:6]

@@ -42,8 +42,24 @@ class InteractionGateway:
         self.target_waypoints = []
         self.control_thread = None
         self.state_pusher_thread = None
-        
+
+        self._target_velocity = 0.5
+        self._current_control_target = None
+        self._init_default_control_target()
+
         print("交互网关初始化完成")
+
+    def _init_default_control_target(self):
+        """初始化默认控制目标"""
+        from control.utils.data_structs import ControlTarget, ControlMode
+        import numpy as np
+        self._current_control_target = ControlTarget(
+            mode=ControlMode.MANUAL,
+            manual_velocity_cmd=None,
+            manual_heading_cmd=0.0,
+            path_waypoints=None,
+            target_velocity=self._target_velocity
+        )
     
     def start(self) -> None:
         """启动网关"""
@@ -113,7 +129,16 @@ class InteractionGateway:
     def _handle_stop(self, payload: Dict) -> Dict:
         """处理停止指令"""
         self.is_running = False
+        self._write_zero_torques()
         return {'status': 'success', 'message': 'System stopped'}
+
+    def _write_zero_torques(self):
+        """写入零扭矩（安全停止）"""
+        import numpy as np
+        zero_torques = np.zeros(4)
+        if self.modbus_client and self.modbus_client.is_connected:
+            self.modbus_client.write_motor_torques(zero_torques)
+        self.current_motor_torques = zero_torques
     
     def _handle_set_mode(self, payload: Dict) -> Dict:
         """处理模式切换指令"""
@@ -130,6 +155,16 @@ class InteractionGateway:
     def _handle_set_target_velocity(self, payload: Dict) -> Dict:
         """处理目标速度设置"""
         velocity = payload.get('velocity', 0.5)
+        self._target_velocity = velocity
+
+        from control.utils.data_structs import ControlTarget, ControlMode
+        self._current_control_target = ControlTarget(
+            mode=self._current_control_target.mode,
+            manual_velocity_cmd=self._current_control_target.manual_velocity_cmd,
+            manual_heading_cmd=self._current_control_target.manual_heading_cmd,
+            path_waypoints=self._current_control_target.path_waypoints,
+            target_velocity=velocity
+        )
         return {'status': 'success', 'velocity': velocity}
     
     def _handle_load_path(self, payload: Dict) -> Dict:
@@ -138,9 +173,18 @@ class InteractionGateway:
         self.target_waypoints = waypoints
         print(f"收到路径: {len(waypoints)} 个路径点")
 
+        from control.utils.data_structs import PathWaypoint, ControlTarget, ControlMode
+        wp_objects = [PathWaypoint(**wp) for wp in waypoints]
+
+        self._current_control_target = ControlTarget(
+            mode=ControlMode.AUTO,
+            path_waypoints=wp_objects,
+            target_velocity=self._target_velocity,
+            manual_velocity_cmd=None,
+            manual_heading_cmd=None
+        )
+
         if self.control_api:
-            from control.utils.data_structs import PathWaypoint
-            wp_objects = [PathWaypoint(**wp) for wp in waypoints]
             self.control_api.load_path(wp_objects)
         return {'status': 'success', 'waypoints_count': len(waypoints)}
     
@@ -148,30 +192,28 @@ class InteractionGateway:
         """处理手动控制"""
         velocity_cmd = payload.get('velocity_cmd')
         heading_cmd = payload.get('heading_cmd')
-        self.current_target = {
-            'manual_velocity_cmd': velocity_cmd,
-            'manual_heading_cmd': heading_cmd
-        }
-        
-        # 如果有控制API，发送手动控制命令
-        if self.control_api:
-            try:
-                from control.utils.data_structs import ControlTarget, ControlMode
-                import numpy as np
-                
-                # 构造控制目标
-                target = ControlTarget(
-                    mode=ControlMode.MANUAL,
-                    manual_velocity_cmd=np.array([velocity_cmd['x'], velocity_cmd['y']]) if velocity_cmd else None,
-                    manual_heading_cmd=heading_cmd
-                )
-                
-                # 发送到控制API（这里需要根据实际控制API接口调整）
-                # self.control_api.set_target(target)
-                
-            except Exception as e:
-                print(f"手动控制处理失败: {e}")
-        
+
+        from control.utils.data_structs import ControlTarget, ControlMode
+        import numpy as np
+
+        velocity_array = None
+        if velocity_cmd is not None:
+            vx = velocity_cmd.get('x', 0.0) if isinstance(velocity_cmd, dict) else 0.0
+            vy = velocity_cmd.get('y', 0.0) if isinstance(velocity_cmd, dict) else 0.0
+            velocity_array = np.array([float(vx), float(vy)])
+
+        heading_value = 0.0
+        if heading_cmd is not None:
+            heading_value = float(heading_cmd)
+
+        self._current_control_target = ControlTarget(
+            mode=ControlMode.MANUAL,
+            manual_velocity_cmd=velocity_array,
+            manual_heading_cmd=heading_value,
+            path_waypoints=None,
+            target_velocity=self._target_velocity
+        )
+
         return {'status': 'success'}
     
     def _handle_update_params(self, payload: Dict) -> Dict:
@@ -205,17 +247,60 @@ class InteractionGateway:
     
     def _control_loop(self):
         """控制循环（10Hz）"""
+        import numpy as np
+        from control.utils.data_structs import SensorData
+
         control_frequency = self.config.get('control_frequency', 10.0)
         dt = 1.0 / control_frequency
-        
+
         while self._gateway_active:
             try:
-                if self.is_running:
-                    pass
-                
+                if not self.is_running:
+                    time.sleep(dt)
+                    continue
+
+                if not (self.modbus_client and self.modbus_client.is_connected):
+                    time.sleep(dt)
+                    continue
+
+                sensor_raw = self.modbus_client.read_sensor_data()
+                if not sensor_raw:
+                    time.sleep(dt)
+                    continue
+
+                angles = sensor_raw.get('angles')
+                rope_lengths = sensor_raw.get('rope_lengths')
+                if angles is None:
+                    angles = np.zeros(8)
+                if rope_lengths is None:
+                    rope_lengths = np.zeros(4)
+
+                sensor_data = SensorData(
+                    gps_x=sensor_raw.get('gps_x', 0.0),
+                    gps_y=sensor_raw.get('gps_y', 0.0),
+                    gps_theta=sensor_raw.get('gps_theta', 0.0),
+                    imu_accel_x=sensor_raw.get('imu_accel_x', 0.0),
+                    imu_accel_y=sensor_raw.get('imu_accel_y', 0.0),
+                    imu_omega=sensor_raw.get('imu_omega', 0.0),
+                    angles=angles,
+                    rope_lengths=rope_lengths,
+                    timestamp=time.time()
+                )
+
+                if self.control_api:
+                    control_output = self.control_api.compute_control(
+                        sensor_data, self._current_control_target
+                    )
+                    motor_torques = control_output.motor_torques
+                else:
+                    motor_torques = np.zeros(4)
+
+                self.modbus_client.write_motor_torques(motor_torques)
+                self.current_motor_torques = motor_torques
+
             except Exception as e:
                 print(f"控制循环错误: {e}")
-            
+
             time.sleep(dt)
     
     def _state_pusher_loop(self):

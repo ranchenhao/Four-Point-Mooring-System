@@ -25,7 +25,6 @@ class MarineControlApp {
         
         this.isSystemRunning = false;
         this.currentMode = 'MANUAL';
-        this.manualCommandTimer = null;
         
         this.init();
     }
@@ -367,29 +366,7 @@ class MarineControlApp {
      * @param {number|null} headingCmd - 航向命令
      */
     sendManualCommand(velocityCmd = null, headingCmd = null) {
-        // 清除之前的定时器
-        if (this.manualCommandTimer) {
-            clearTimeout(this.manualCommandTimer);
-        }
-        
-        // 保存当前命令
-        this.currentManualCommand = {
-            velocity_cmd: velocityCmd,
-            heading_cmd: headingCmd
-        };
-        
-        // 发送命令
         this.wsClient.manualControl(velocityCmd, headingCmd);
-        
-        // 设置定时器继续发送（实现持续控制）
-        this.manualCommandTimer = setTimeout(() => {
-            if (this.currentManualCommand && (this.currentManualCommand.velocity_cmd || this.currentManualCommand.heading_cmd)) {
-                this.wsClient.manualControl(
-                    this.currentManualCommand.velocity_cmd,
-                    this.currentManualCommand.heading_cmd
-                );
-            }
-        }, 100); // 100ms发送一次
     }
     
     /**
