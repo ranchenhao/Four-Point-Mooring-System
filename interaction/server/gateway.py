@@ -7,8 +7,13 @@ from typing import Dict, List, Optional
 from dataclasses import dataclass
 import threading
 import time
-from .communication.protocol import CommandType, MessageType
+import numpy as np
+
+from .communication.protocol import CommandType, MessageType, SystemState, VesselState, MotorState
+from .communication.websocket_server import WebSocketServerRunner
 from common.logger import get_logger
+from common.data_structs import ControlTarget, ControlMode, SensorData, PathWaypoint
+from config import vessel_params
 
 log = get_logger(__name__)
 
@@ -54,8 +59,6 @@ class InteractionGateway:
 
     def _init_default_control_target(self):
         """初始化默认控制目标"""
-        from common.data_structs import ControlTarget, ControlMode
-        import numpy as np
         self._current_control_target = ControlTarget(
             mode=ControlMode.MANUAL,
             manual_velocity_cmd=None,
@@ -66,6 +69,9 @@ class InteractionGateway:
     
     def start(self) -> None:
         """启动网关"""
+        if self.control_api is None:
+            raise RuntimeError("control_api 必须在启动前初始化")
+        
         self._gateway_active = True
         self.is_running = False  # 默认停止，需要客户端显式启动
         
@@ -132,12 +138,12 @@ class InteractionGateway:
     def _handle_stop(self, payload: Dict) -> Dict:
         """处理停止指令"""
         self.is_running = False
+        # TODO: 停止后应锁紧
         self._write_zero_torques()
         return {'status': 'success', 'message': 'System stopped'}
 
     def _write_zero_torques(self):
         """写入零扭矩（安全停止）"""
-        import numpy as np
         zero_torques = np.zeros(4)
         if self.modbus_client and self.modbus_client.is_connected:
             self.modbus_client.write_motor_torques(zero_torques)
@@ -147,20 +153,14 @@ class InteractionGateway:
         """处理模式切换指令"""
         mode = payload.get('mode', 'MANUAL')
         self.current_mode = mode
-        
-        if self.control_api:
-            from common.data_structs import ControlMode
-            control_mode = ControlMode.MANUAL if mode == 'MANUAL' else ControlMode.AUTO
-            self.control_api.set_mode(control_mode)
-        
+        control_mode = ControlMode.MANUAL if mode == 'MANUAL' else ControlMode.AUTO
+        self.control_api.set_mode(control_mode)
         return {'status': 'success', 'mode': mode}
     
     def _handle_set_target_velocity(self, payload: Dict) -> Dict:
         """处理目标速度设置"""
         velocity = payload.get('velocity', 0.5)
         self._target_velocity = velocity
-
-        from common.data_structs import ControlTarget, ControlMode
         self._current_control_target = ControlTarget(
             mode=self._current_control_target.mode,
             manual_velocity_cmd=self._current_control_target.manual_velocity_cmd,
@@ -175,8 +175,6 @@ class InteractionGateway:
         waypoints = payload.get('waypoints', [])
         self.target_waypoints = waypoints
         log.info(f"收到路径: {len(waypoints)} 个路径点")
-
-        from common.data_structs import PathWaypoint, ControlTarget, ControlMode
         wp_objects = [PathWaypoint(**wp) for wp in waypoints]
 
         self._current_control_target = ControlTarget(
@@ -187,17 +185,13 @@ class InteractionGateway:
             manual_heading_cmd=None
         )
 
-        if self.control_api:
-            self.control_api.load_path(wp_objects)
+        self.control_api.load_path(wp_objects)
         return {'status': 'success', 'waypoints_count': len(waypoints)}
     
     def _handle_manual_control(self, payload: Dict) -> Dict:
         """处理手动控制"""
         velocity_cmd = payload.get('velocity_cmd')
         heading_cmd = payload.get('heading_cmd')
-
-        from common.data_structs import ControlTarget, ControlMode
-        import numpy as np
 
         velocity_array = None
         if velocity_cmd is not None:
@@ -221,8 +215,7 @@ class InteractionGateway:
     
     def _handle_update_params(self, payload: Dict) -> Dict:
         """处理参数更新"""
-        if self.control_api:
-            self.control_api.update_controller_params(payload)
+        self.control_api.update_controller_params(payload)
         return {'status': 'success'}
     
     def _handle_get_status(self, payload: Dict) -> Dict:
@@ -234,15 +227,13 @@ class InteractionGateway:
         """获取系统状态"""
         return {
             'is_running': self.is_running,
-            'current_mode': self.current_mode,
-            'control_api_initialized': self.control_api is not None
+            'current_mode': self.current_mode
         }
     
     def update_parameters(self, params: Dict) -> bool:
         """在线更新参数"""
         try:
-            if self.control_api:
-                self.control_api.update_controller_params(params)
+            self.control_api.update_controller_params(params)
             return True
         except Exception as e:
             log.error(f"参数更新失败: {e}")
@@ -250,9 +241,6 @@ class InteractionGateway:
     
     def _control_loop(self):
         """控制循环（10Hz）"""
-        import numpy as np
-        from common.data_structs import SensorData
-
         control_frequency = self.config.get('control_frequency', 10.0)
         dt = 1.0 / control_frequency
 
@@ -290,13 +278,10 @@ class InteractionGateway:
                     timestamp=time.time()
                 )
 
-                if self.control_api:
-                    control_output = self.control_api.compute_control(
-                        sensor_data, self._current_control_target
-                    )
-                    motor_torques = control_output.motor_torques
-                else:
-                    motor_torques = np.zeros(4)
+                control_output = self.control_api.compute_control(
+                    sensor_data, self._current_control_target
+                )
+                motor_torques = control_output.motor_torques
 
                 self.modbus_client.write_motor_torques(motor_torques)
                 self.current_motor_torques = motor_torques
@@ -315,14 +300,12 @@ class InteractionGateway:
         if not hasattr(self, 'trajectory_history'):
             self.trajectory_history = []
 
-        from .communication.protocol import SystemState, VesselState, MotorState
-        from config import vessel_params
-
         while self._gateway_active:
             try:
                 system_state = self._get_complete_system_state()
 
                 # 仅在运行时记录轨迹
+                # TODO: 历史轨迹定期保存至数据库
                 if self.is_running and system_state:
                     if system_state.vessel_state and system_state.vessel_state.x is not None:
                         self.trajectory_history.append([
@@ -345,15 +328,7 @@ class InteractionGateway:
     
     def _get_complete_system_state(self):
         """获取完整系统状态"""
-        from .communication.protocol import SystemState, VesselState, MotorState
-        from config import vessel_params
-        import time
-        import numpy as np
-        
-        # 获取当前时间戳
         timestamp = time.time()
-        
-        # 获取锚点位置
         anchor_points = self._get_anchor_points()
         
         # 获取船体状态
@@ -379,10 +354,6 @@ class InteractionGateway:
     
     def _get_anchor_points(self) -> list:
         """获取锚点位置"""
-        from config import vessel_params
-        import numpy as np
-        
-        # 默认锚点位置（如果配置中没有定义）
         default_anchors = [
             [-150.0, -150.0],
             [150.0, -150.0],
@@ -399,10 +370,6 @@ class InteractionGateway:
     
     def _get_vessel_state(self):
         """获取船体状态"""
-        from .communication.protocol import VesselState
-        import numpy as np
-        
-        # 默认状态
         default_state = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
         
         try:
@@ -427,10 +394,6 @@ class InteractionGateway:
     
     def _get_motor_state(self):
         """获取电机状态"""
-        from .communication.protocol import MotorState
-        import numpy as np
-        
-        # 默认状态
         default_torques = [0.0, 0.0, 0.0, 0.0]
         default_tensions = [0.0, 0.0, 0.0, 0.0]
         
@@ -477,8 +440,6 @@ class InteractionGateway:
     def set_websocket_server(self, websocket_server):
         """设置WebSocket服务器"""
         self.websocket_server = websocket_server
-        # 创建WebSocketServerRunner来包装异步WebSocket服务器
-        from .communication.websocket_server import WebSocketServerRunner
         self.ws_runner = WebSocketServerRunner(websocket_server)
     
     def set_database(self, database):

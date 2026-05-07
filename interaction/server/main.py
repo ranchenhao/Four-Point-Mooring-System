@@ -5,8 +5,10 @@ Interaction Server Main Entry Point
 from .gateway import InteractionGateway
 from .communication.websocket_server import AsyncWebSocketServer, WebSocketServerRunner
 from .communication.modbus_client import ModbusClient
+from control.interface.control_api import ControlAPI
 from config import communication_params, controller_params
 from common.logger import get_logger
+import numpy as np
 import sys
 import time
 
@@ -36,7 +38,11 @@ def main():
         log.warning("Modbus客户端连接失败，将使用模拟数据")
     
     gateway = InteractionGateway(communication_params.__dict__)
-    
+
+    control_api = ControlAPI(controller_params.__dict__)
+    control_api.initialize(np.zeros(6))
+    gateway.set_control_api(control_api)
+
     websocket_runner = WebSocketServerRunner(websocket_server)
     websocket_server.set_command_handler(gateway.handle_client_command)
     
