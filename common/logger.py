@@ -88,3 +88,28 @@ def set_warning():
 
 def set_error():
     set_level(logging.ERROR)
+
+
+_LEVEL_ENV_MAP = {
+    "DEBUG": logging.DEBUG,
+    "INFO": logging.INFO,
+    "SUCCESS": logging.SUCCESS,
+    "WARNING": logging.WARNING,
+    "WARN": logging.WARNING,
+    "ERROR": logging.ERROR,
+    "FATAL": logging.FATAL,
+}
+
+def _init_from_env():
+    import os
+    level_str = os.environ.get("LOG_LEVEL", "").upper()
+    if not level_str:
+        return
+    if level_str.isdigit():
+        level = int(level_str)
+    else:
+        level = _LEVEL_ENV_MAP.get(level_str)
+    if level is not None:
+        set_level(level)
+
+_init_from_env()

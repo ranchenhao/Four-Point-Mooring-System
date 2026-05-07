@@ -9,9 +9,43 @@ PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
 cd "$PROJECT_ROOT"
 export PYTHONPATH="$PROJECT_ROOT"
 
+LOG_LEVEL="INFO"
+
+show_usage() {
+    echo "用法: $0 [-l|--log-level LEVEL]"
+    echo ""
+    echo "参数:"
+    echo "  -l, --log-level LEVEL  设置日志级别 (DEBUG|INFO|WARNING|ERROR)"
+    echo ""
+    echo "示例:"
+    echo "  $0                    # 默认INFO级别"
+    echo "  $0 -l debug           # 详细日志"
+    echo "  $0 --log-level error  # 仅错误"
+    exit 1
+}
+
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        -l|--log-level)
+            LOG_LEVEL="$2"
+            shift 2
+            ;;
+        -h|--help)
+            show_usage
+            ;;
+        *)
+            echo "未知参数: $1"
+            show_usage
+            ;;
+    esac
+done
+
+export LOG_LEVEL
+
 echo "=========================================="
 echo "启动海洋船舶3-DOF定位控制系统"
 echo "=========================================="
+echo "日志级别: $LOG_LEVEL"
 
 # 创建数据目录
 mkdir -p data
@@ -25,7 +59,7 @@ echo ""
 echo "1. 启动仿真服务器..."
 python -m simulation.main &
 SIMULATION_PID=$!
-echo "   仿真服务器PID: $SIMULATION_PID (端口502)"
+echo "   仿真服务器PID: $SIMULATION_PID (端口10502)"
 
 # 等待仿真服务器启动
 sleep 2
