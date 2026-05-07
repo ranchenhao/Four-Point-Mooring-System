@@ -39,9 +39,9 @@ wsl.exe -d bash -c "
         lsof -i :8765 | grep LISTEN
     fi
 
-    if lsof -i :502 2>/dev/null | grep -q LISTEN; then
+    if lsof -i :10502 2>/dev/null | grep -q LISTEN; then
         echo 警告: 端口502仍被占用
-        lsof -i :502 | grep LISTEN
+        lsof -i :10502 | grep LISTEN
     fi
 
     echo ✓ 服务停止完成

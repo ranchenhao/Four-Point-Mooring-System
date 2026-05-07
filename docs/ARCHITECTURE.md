@@ -257,10 +257,10 @@ CREATE TABLE control_output (
 
 ```python
 # 仿真环境
-simulation_server = SimulationModbusServer(config, port=502)
+simulation_server = SimulationModbusServer(config, port=10502)
 
 # 真实硬件
-modbus_client = ModbusTCPClient(host='192.168.1.100', port=502)
+modbus_client = ModbusTCPClient(host='192.168.1.100', port=10502)
 ```
 
 ### 控制算法扩展

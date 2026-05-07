@@ -53,7 +53,7 @@ PORT_502_OK=0
 
 check_port 8000 "Web UI服务器" "HTTP" && PORT_8000_OK=1
 check_port 8765 "WebSocket服务器" "WS" && PORT_8765_OK=1
-check_port 502 "仿真服务器" "ModbusTCP" && PORT_502_OK=1
+check_port 10502 "仿真服务器" "ModbusTCP" && PORT_502_OK=1
 echo ""
 
 # 5. 进程检查

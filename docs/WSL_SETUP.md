@@ -40,7 +40,7 @@ bash scripts/start_server.sh
 |------|------|------|
 | 8000 | HTTP | Web UI界面 |
 | 8765 | WebSocket | 实时通信 |
-| 502 | ModbusTCP | 仿真服务 |
+| 10502 | ModbusTCP | 仿真服务 |
 
 ## 访问方式
 
@@ -181,7 +181,7 @@ class CommunicationParams:
         self.websocket_host = '0.0.0.0'
         self.websocket_port = 8765      # 修改WebSocket端口
         self.modbus_host = 'localhost'
-        self.modbus_port = 502          # 修改Modbus端口
+        self.modbus_port = 10502          # 修改Modbus端口
 ```
 
 ### 跨网络访问

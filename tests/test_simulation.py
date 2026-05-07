@@ -17,7 +17,7 @@ def test_simulation_server():
     config = SimulationConfig()
     
     # 初始化仿真服务器
-    server = SimulationModbusServer(config, port=502)
+    server = SimulationModbusServer(config, port=10502)
     
     # 设置初始状态
     initial_state = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])

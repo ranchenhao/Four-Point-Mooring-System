@@ -219,7 +219,7 @@ success = gateway.update_parameters(params)
 from simulation.modbus_server import SimulationModbusServer, SimulationConfig
 
 config = SimulationConfig()
-server = SimulationModbusServer(config, port=502)
+server = SimulationModbusServer(config, port=10502)
 ```
 
 **参数**:
@@ -500,7 +500,7 @@ import numpy as np
 
 # 初始化仿真服务器
 config = SimulationConfig()
-server = SimulationModbusServer(config, port=502)
+server = SimulationModbusServer(config, port=10502)
 
 # 设置初始状态
 initial_state = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])

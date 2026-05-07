@@ -43,7 +43,7 @@ class SimulationModbusServer:
     - 接收电机扭矩指令
     """
     
-    def __init__(self, config: SimulationConfig, port: int = 5020, host: str = '0.0.0.0'):
+    def __init__(self, config: SimulationConfig, port: int = 10502, host: str = '0.0.0.0'):
         """
         初始化仿真服务器
         
@@ -58,6 +58,7 @@ class SimulationModbusServer:
         self.is_running = False
         
         # 仿真状态
+        self._state_lock = threading.Lock()
         self.current_state = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
         self.motor_torques = np.zeros(4)
         self.sensor_data = {}
@@ -157,44 +158,47 @@ class SimulationModbusServer:
                 start_addr = struct.unpack('>H', data[8:10])[0]
                 quantity = struct.unpack('>H', data[10:12])[0]
 
-                if start_addr == 0:
-                    values = self.current_state
-                elif start_addr == 6:
-                    sd = self.sensor_data
-                    values = np.array([
-                        float(sd.get('gps_x', 0.0)),
-                        float(sd.get('gps_y', 0.0)),
-                        float(sd.get('gps_theta', 0.0)),
-                        float(sd.get('imu_omega', 0.0)),
-                    ], dtype=float)
-                elif start_addr == 10:
-                    sd = self.sensor_data
-                    values = np.array([
-                        float(sd.get('imu_accel_x', 0.0)),
-                        float(sd.get('imu_accel_y', 0.0)),
-                    ], dtype=float)
-                elif start_addr == 12:
-                    sd = self.sensor_data
-                    angles = sd.get('angles')
-                    if angles is not None and len(angles) >= quantity:
-                        values = np.array(angles[:quantity], dtype=float)
-                    else:
-                        values = np.zeros(quantity, dtype=float)
-                elif start_addr == 20:
-                    sd = self.sensor_data
-                    rope_lens = sd.get('rope_lengths')
-                    if rope_lens is not None and len(rope_lens) >= quantity:
-                        values = np.array(rope_lens[:quantity], dtype=float)
-                    else:
-                        values = np.zeros(quantity, dtype=float)
-                else:
-                    values = np.array([0.0] * quantity)
+                float_count = quantity // 2 if quantity >= 2 else 1
                 
-                # 编码为 float32 (quantity 是请求的浮点数个数，每 float32 需 2 个寄存器)
-                values = values[:min(len(values), quantity)]
+                with self._state_lock:
+                    if start_addr == 0:
+                        values = self.current_state.copy()
+                    elif start_addr == 6:
+                        sd = self.sensor_data
+                        values = np.array([
+                            float(sd.get('gps_x', 0.0)),
+                            float(sd.get('gps_y', 0.0)),
+                            float(sd.get('gps_theta', 0.0)),
+                            float(sd.get('imu_omega', 0.0)),
+                        ], dtype=float)
+                    elif start_addr == 10:
+                        sd = self.sensor_data
+                        values = np.array([
+                            float(sd.get('imu_accel_x', 0.0)),
+                            float(sd.get('imu_accel_y', 0.0)),
+                        ], dtype=float)
+                    elif start_addr == 12:
+                        sd = self.sensor_data
+                        angles = sd.get('angles')
+                        if angles is not None and len(angles) >= float_count:
+                            values = np.array(angles[:float_count], dtype=float)
+                        else:
+                            values = np.zeros(float_count, dtype=float)
+                    elif start_addr == 20:
+                        sd = self.sensor_data
+                        rope_lens = sd.get('rope_lengths')
+                        if rope_lens is not None and len(rope_lens) >= float_count:
+                            values = np.array(rope_lens[:float_count], dtype=float)
+                        else:
+                            values = np.zeros(float_count, dtype=float)
+                    else:
+                        values = np.array([0.0] * float_count)
+                
+                # 编码为 float32
                 registers = self._encode_float32_array(values)
-                response = struct.pack('>HHH', transaction_id, 0, 3 + len(registers))
-                response += bytes([unit_id, 0x04, len(registers)])
+                byte_count = len(registers) * 2
+                response = struct.pack('>HHH', transaction_id, 0, 3 + byte_count)
+                response += bytes([unit_id, 0x04, byte_count])
                 response += struct.pack('>' + 'H' * len(registers), *registers)
                 return response
             elif function_code == 0x10:
@@ -205,11 +209,11 @@ class SimulationModbusServer:
                 # 解析扭矩值
                 register_data = data[13:13 + byte_count]
                 registers = list(struct.unpack('>' + 'H' * (byte_count // 2), register_data))
-                torques = self._decode_float32_array(registers[:8])
+                torques = self._decode_float32_array(registers)
                 
-                # 保存到保持寄存器
-                if start_addr == 0:
-                    self.motor_torques = torques
+                with self._state_lock:
+                    if start_addr == 0:
+                        self.motor_torques = torques
                 
                 # 响应
                 response = struct.pack('>HHH', transaction_id, 0, 6)
@@ -222,11 +226,12 @@ class SimulationModbusServer:
                 start_addr = struct.unpack('>H', data[8:10])[0]
                 quantity = struct.unpack('>H', data[10:12])[0]
                 
-                # 返回电机扭矩
-                registers = self._encode_float32_array(self.motor_torques[:quantity])
+                float_count = min(quantity // 2, len(self.motor_torques))
+                with self._state_lock:
+                    registers = self._encode_float32_array(self.motor_torques[:float_count])
                 
-                response = struct.pack('>HHH', transaction_id, 0, 3 + quantity * 2)
-                response += bytes([unit_id, 0x03, quantity * 2])
+                response = struct.pack('>HHH', transaction_id, 0, 3 + len(registers) * 2)
+                response += bytes([unit_id, 0x03, len(registers) * 2])
                 response += struct.pack('>' + 'H' * len(registers), *registers)
                 return response
             
@@ -235,9 +240,9 @@ class SimulationModbusServer:
                 addr = struct.unpack('>H', data[8:10])[0]
                 value = struct.unpack('>H', data[10:12])[0]
                 
-                # 保存到保持寄存器
-                if addr < 8:
-                    self.motor_torques[addr // 2] = float(value)
+                with self._state_lock:
+                    if addr < 8:
+                        self.motor_torques[addr // 2] = float(value)
                 
                 # 响应 (echo back)
                 return data[:12] + struct.pack('>H', value)
@@ -258,42 +263,30 @@ class SimulationModbusServer:
         print("仿真Modbus服务器已停止")
     
     def step(self) -> None:
-        """
-        执行单步仿真
-        
-        内部流程：
-        1. 读取保持寄存器（电机扭矩）
-        2. 计算物理动力学
-        3. 生成传感器数据
-        4. 更新输入寄存器（传感器数据）
-        """
-        # 1. 读取电机扭矩
-        self.motor_torques = self._read_motor_torques()
-        
-        # 2. 计算物理动力学（简化）
-        self._update_dynamics()
-        
-        # 3. 生成传感器数据
-        self._generate_sensor_data()
+        with self._state_lock:
+            self._update_dynamics()
+            self._generate_sensor_data()
     
     def set_initial_state(self, state: np.ndarray) -> None:
         """设置初始状态"""
-        self.current_state = state.copy()
+        with self._state_lock:
+            self.current_state = state.copy()
         print(f"初始状态设置为: {state}")
     
     def get_simulation_state(self) -> Dict:
-        """获取仿真状态"""
-        return {
-            'vessel_state': self.current_state.copy(),
-            'motor_torques': self.motor_torques.copy(),
-            'sensor_data': self.sensor_data.copy(),
-            'is_running': self.is_running
-        }
+        with self._state_lock:
+            return {
+                'vessel_state': self.current_state.copy(),
+                'motor_torques': self.motor_torques.copy(),
+                'sensor_data': self.sensor_data.copy(),
+                'is_running': self.is_running
+            }
     
     def reset_simulation(self) -> None:
         """重置仿真"""
-        self.current_state = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-        self.motor_torques = np.zeros(4)
+        with self._state_lock:
+            self.current_state = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+            self.motor_torques = np.zeros(4)
         print("仿真已重置")
     
     def _simulation_loop(self):
@@ -305,14 +298,8 @@ class SimulationModbusServer:
             time.sleep(dt)
     
     def _read_motor_torques(self) -> np.ndarray:
-        """读取电机扭矩（从Modbus保持寄存器）"""
-        # 保持寄存器地址0-7 (对应00001-00008): 4个float32电机扭矩
-        try:
-            simdata = self.holding_registers.simdata[0]
-            registers = simdata.values[:8]
-            return self._decode_float32_array(registers)
-        except Exception:
-            return np.zeros(4)
+        with self._state_lock:
+            return self.motor_torques.copy()
     
     def _update_dynamics(self):
         """更新物理动力学（简化模型）"""
@@ -348,26 +335,6 @@ class SimulationModbusServer:
         self.sensor_data['rope_lengths'] = np.array([100.0, 100.0, 100.0, 100.0]) + \
             np.random.normal(0, noise_std['encoder'], 4)
     
-    def _update_input_registers(self):
-        """更新Modbus输入寄存器"""
-        # 船体状态 [x, y, theta, vx, vy, omega] -> 地址40001 (索引0)
-        state_regs = self._encode_float32_array(self.current_state)
-        
-        # 传感器数据 -> 地址40007 (索引6)
-        sensor_regs = []
-        sensor_regs.extend(self._encode_float32_array([self.sensor_data.get('gps_x', 0.0)]))
-        sensor_regs.extend(self._encode_float32_array([self.sensor_data.get('gps_y', 0.0)]))
-        sensor_regs.extend(self._encode_float32_array([self.sensor_data.get('gps_theta', 0.0)]))
-        sensor_regs.extend(self._encode_float32_array([self.sensor_data.get('imu_omega', 0.0)]))
-        
-        # 更新Modbus数据块
-        simdata = self.input_registers.simdata[0]
-        for i, value in enumerate(state_regs):
-            simdata.values[i] = value
-        
-        for i, value in enumerate(sensor_regs):
-            simdata.values[6 + i] = value
-    
     def _encode_float32_array(self, values) -> list:
         """编码float32为16位寄存器值列表"""
         result = []
@@ -398,6 +365,4 @@ class SimulationModbusServer:
             float_values.append(value)
         return np.array(float_values)
     
-    def write_motor_torques(self, torques: np.ndarray):
-        """写入电机扭矩（模拟）"""
-        self.holding_registers['motor_torques'] = torques.copy()
+

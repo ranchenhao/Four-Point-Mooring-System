@@ -25,7 +25,7 @@ echo ""
 echo "1. 启动仿真服务器..."
 python -m simulation.main &
 SIMULATION_PID=$!
-echo "   仿真服务器PID: $SIMULATION_PID (端口5020)"
+echo "   仿真服务器PID: $SIMULATION_PID (端口502)"
 
 # 等待仿真服务器启动
 sleep 2

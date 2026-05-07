@@ -128,11 +128,11 @@ echo ""
 echo "测试7: 检查端口占用..."
 PORTS_8000=$(lsof -i :8000 2>/dev/null | grep LISTEN | wc -l)
 PORTS_8765=$(lsof -i :8765 2>/dev/null | grep LISTEN | wc -l)
-PORTS_502=$(lsof -i :502 2>/dev/null | grep LISTEN | wc -l)
+PORTS_502=$(lsof -i :10502 2>/dev/null | grep LISTEN | wc -l)
 
 echo "  端口 8000: $PORTS_8000 个进程监听"
 echo "  端口 8765: $PORTS_8765 个进程监听"
-echo "  端口 502:  $PORTS_502 个进程监听"
+echo "  端口 10502:  $PORTS_502 个进程监听"
 
 if [ $PORTS_8000 -eq 0 ] && [ $PORTS_8765 -eq 0 ] && [ $PORTS_502 -eq 0 ]; then
     echo "  ✓ 所有端口空闲，可以启动服务"

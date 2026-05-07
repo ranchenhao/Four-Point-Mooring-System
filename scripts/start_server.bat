@@ -67,7 +67,7 @@ if %errorlevel% equ 0 (
     echo [警告] 端口8765已被占用，可能已有服务运行
 )
 
-netstat -ano | findstr ":502" >nul 2>&1
+netstat -ano | findstr ":10502" >nul 2>&1
 if %errorlevel% equ 0 (
     echo [警告] 端口502已被占用，可能已有服务运行
 )

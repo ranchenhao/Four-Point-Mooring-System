@@ -28,7 +28,7 @@ python main.py
 
 服务器将在以下端口启动：
 - WebSocket: `ws://localhost:8765`
-- ModbusTCP客户端: 连接到 `localhost:502`
+- ModbusTCP客户端: 连接到 `localhost:10502`
 
 ### 3. 打开Web界面
 

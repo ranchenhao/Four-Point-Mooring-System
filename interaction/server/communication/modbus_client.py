@@ -23,7 +23,7 @@ class ModbusClient:
     - 错误处理和重连
     """
     
-    def __init__(self, host: str = 'localhost', port: int = 502, 
+    def __init__(self, host: str = 'localhost', port: int = 10502, 
                  timeout: float = 1.0, unit_id: int = 1):
         """
         初始化ModbusTCP客户端
@@ -125,7 +125,7 @@ class ModbusClient:
         try:
             response = self.client.read_input_registers(
                 address=0,
-                count=24
+                count=12
             )
             
             if not response.isError():
@@ -203,12 +203,18 @@ class ModbusClient:
             self.logger.error(f"读取传感器数据时出错: {e}")
             return None
     
-    def _read_input_registers(self, address: int, count: int) -> Optional[np.ndarray]:
-        """读取输入寄存器"""
+    def _read_input_registers(self, address: int, float_count: int) -> Optional[np.ndarray]:
+        """读取输入寄存器
+        
+        参数:
+            address: 起始地址
+            float_count: 要读取的float32数量（自动转换为寄存器数量）
+        """
+        register_count = float_count * 2
         try:
             response = self.client.read_input_registers(
                 address=address,
-                count=count
+                count=register_count
             )
             if not response.isError():
                 regs = response.registers

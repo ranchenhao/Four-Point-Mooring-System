@@ -13,7 +13,7 @@ class CommunicationParams:
         
         # ModbusTCP参数
         self.modbus_host = 'localhost'
-        self.modbus_port = 5020
+        self.modbus_port = 10502
         self.modbus_timeout = 1.0
         self.modbus_unit_id = 1
         

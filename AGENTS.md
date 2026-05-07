@@ -27,7 +27,7 @@ pip install numpy scipy matplotlib websockets pymodbus flask
 
 ### Results Viewing
 - Interaction Server: http://localhost:8765 (Web UI)
-- Simulation Server: ModbusTCP port 502
+- Simulation Server: ModbusTCP port 10502
 - Data Storage: SQLite database in data/supply_platform.db
 
 ## Critical Project Structure

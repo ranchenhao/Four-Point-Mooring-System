@@ -103,7 +103,7 @@ cd simulation
 python main.py
 ```
 
-仿真服务器将在ModbusTCP端口502上运行。
+仿真服务器将在ModbusTCP端口10502上运行。
 
 **2. 启动交互服务器:**
 

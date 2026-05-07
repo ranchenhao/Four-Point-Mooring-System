@@ -66,11 +66,11 @@ if %errorlevel% equ 0 (
 )
 
 echo.
-echo   端口 502 (仿真服务器):
-netstat -ano | findstr ":502" | findstr "LISTENING" >nul 2>&1
+echo   端口 10502 (仿真服务器):
+netstat -ano | findstr ":10502" | findstr "LISTENING" >nul 2>&1
 if %errorlevel% equ 0 (
     echo   ✓ 端口502正在监听
-    for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":502" ^| findstr "LISTENING"') do (
+    for /f "tokens=5" %%a in ('netstat -ano ^| findstr ":10502" ^| findstr "LISTENING"') do (
         echo   进程ID: %%a
         tasklist /FI "PID eq %%a" /FO TABLE | findstr /V "Image Name"
     )
@@ -131,7 +131,7 @@ REM 检查所有端口
 set ALL_PORTS_OK=1
 netstat -ano | findstr ":8000" | findstr "LISTENING" >nul 2>&1 || set ALL_PORTS_OK=0
 netstat -ano | findstr ":8765" | findstr "LISTENING" >nul 2>&1 || set ALL_PORTS_OK=0
-netstat -ano | findstr ":502" | findstr "LISTENING" >nul 2>&1 || set ALL_PORTS_OK=0
+netstat -ano | findstr ":10502" | findstr "LISTENING" >nul 2>&1 || set ALL_PORTS_OK=0
 
 if %ALL_PORTS_OK% equ 1 (
     echo ✓ 所有服务端口正常

@@ -184,4 +184,4 @@ class ModbusRegisterMap:
     @classmethod
     def get_motor_torque_regs(cls):
         """获取电机扭矩寄存器范围"""
-        return (cls.REG_MOTOR_TORQUES_START, cls.REG_MOTOR_TORQUES_START + 3 * cls.FLOAT32_SIZE)
+        return (cls.REG_MOTOR_TORQUES_START, cls.REG_MOTOR_TORQUES_START + 4 * cls.FLOAT32_SIZE)
