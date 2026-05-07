@@ -442,7 +442,7 @@ class ControllerStatus:
 ```python
 import numpy as np
 from control.interface.control_api import ControlAPI
-from control.utils.data_structs import ControlMode, SensorData, PathWaypoint, ControlTarget
+from common.data_structs import ControlMode, SensorData, PathWaypoint, ControlTarget
 
 # 初始化控制API
 control_api = ControlAPI({})

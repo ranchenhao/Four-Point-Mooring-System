@@ -5,7 +5,7 @@
 
 import numpy as np
 from typing import Dict, Optional, List
-from ..utils.data_structs import (
+from common.data_structs import (
     ControlMode, SensorData, PathWaypoint, ControlTarget, 
     ControlOutput, ControllerStatus
 )

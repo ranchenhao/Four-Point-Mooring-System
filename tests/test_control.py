@@ -7,7 +7,7 @@ import sys
 sys.path.insert(0, '..')
 
 from control.interface.control_api import ControlAPI
-from control.utils.data_structs import (
+from common.data_structs import (
     ControlMode, SensorData, PathWaypoint, ControlTarget
 )
 from common.logger import get_logger

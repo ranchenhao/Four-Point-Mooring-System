@@ -54,7 +54,7 @@ class InteractionGateway:
 
     def _init_default_control_target(self):
         """初始化默认控制目标"""
-        from control.utils.data_structs import ControlTarget, ControlMode
+        from common.data_structs import ControlTarget, ControlMode
         import numpy as np
         self._current_control_target = ControlTarget(
             mode=ControlMode.MANUAL,
@@ -149,7 +149,7 @@ class InteractionGateway:
         self.current_mode = mode
         
         if self.control_api:
-            from control.utils.data_structs import ControlMode
+            from common.data_structs import ControlMode
             control_mode = ControlMode.MANUAL if mode == 'MANUAL' else ControlMode.AUTO
             self.control_api.set_mode(control_mode)
         
@@ -160,7 +160,7 @@ class InteractionGateway:
         velocity = payload.get('velocity', 0.5)
         self._target_velocity = velocity
 
-        from control.utils.data_structs import ControlTarget, ControlMode
+        from common.data_structs import ControlTarget, ControlMode
         self._current_control_target = ControlTarget(
             mode=self._current_control_target.mode,
             manual_velocity_cmd=self._current_control_target.manual_velocity_cmd,
@@ -176,7 +176,7 @@ class InteractionGateway:
         self.target_waypoints = waypoints
         log.info(f"收到路径: {len(waypoints)} 个路径点")
 
-        from control.utils.data_structs import PathWaypoint, ControlTarget, ControlMode
+        from common.data_structs import PathWaypoint, ControlTarget, ControlMode
         wp_objects = [PathWaypoint(**wp) for wp in waypoints]
 
         self._current_control_target = ControlTarget(
@@ -196,7 +196,7 @@ class InteractionGateway:
         velocity_cmd = payload.get('velocity_cmd')
         heading_cmd = payload.get('heading_cmd')
 
-        from control.utils.data_structs import ControlTarget, ControlMode
+        from common.data_structs import ControlTarget, ControlMode
         import numpy as np
 
         velocity_array = None
@@ -251,7 +251,7 @@ class InteractionGateway:
     def _control_loop(self):
         """控制循环（10Hz）"""
         import numpy as np
-        from control.utils.data_structs import SensorData
+        from common.data_structs import SensorData
 
         control_frequency = self.config.get('control_frequency', 10.0)
         dt = 1.0 / control_frequency

@@ -10,7 +10,7 @@ from .force_allocator import WeightedForceAllocator
 from ..estimation.eskf import ESKF
 from ..estimation.angle_filter import AngleFilterArray
 from ..dynamics.rope_model import RopeModel
-from ..utils.data_structs import (
+from common.data_structs import (
     SensorData, ControlTarget, ControlOutput, ControllerStatus, ControlMode
 )
 
