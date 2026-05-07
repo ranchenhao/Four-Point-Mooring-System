@@ -55,6 +55,9 @@ class VesselParams:
         # 最大速度限制
         self.max_velocity = 2.0  # m/s
         self.max_angular_velocity = 1.0  # rad/s
+        
+        # 缆绳刚度
+        self.rope_stiffness = 1e6
 
 
 vessel_params = VesselParams()

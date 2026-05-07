@@ -11,6 +11,8 @@ import struct
 import socket
 import selectors
 from common.logger import get_logger
+from config.vessel_params import VesselParams
+from config.sensor_params import SensorParams
 
 log = get_logger(__name__)
 
@@ -19,20 +21,33 @@ log = get_logger(__name__)
 class SimulationConfig:
     """仿真配置"""
     dt: float = 0.1
-    vessel_mass: float = 10000.0
-    rope_stiffness: float = 1e6
     enable_disturbance: bool = True
-    sensor_noise_std: Dict = None
+    vessel_params: VesselParams = None
+    sensor_params: SensorParams = None
     
     def __post_init__(self):
-        if self.sensor_noise_std is None:
-            self.sensor_noise_std = {
-                'gps': 0.5,
-                'imu_omega': 0.01,
-                'imu_accel': 0.1,
-                'angle': np.deg2rad(0.5),
-                'encoder': 0.02
-            }
+        if self.vessel_params is None:
+            self.vessel_params = VesselParams()
+        if self.sensor_params is None:
+            self.sensor_params = SensorParams()
+    
+    @property
+    def vessel_mass(self) -> float:
+        return self.vessel_params.mass
+    
+    @property
+    def rope_stiffness(self) -> float:
+        return self.vessel_params.rope_stiffness
+    
+    @property
+    def sensor_noise_std(self) -> Dict:
+        return {
+            'gps': self.sensor_params.gps_std,
+            'imu_omega': self.sensor_params.imu_omega_std,
+            'imu_accel': self.sensor_params.imu_accel_std,
+            'angle': self.sensor_params.angle_std,
+            'encoder': self.sensor_params.encoder_std
+        }
 
 
 class SimulationModbusServer:
