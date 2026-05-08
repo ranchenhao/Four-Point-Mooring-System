@@ -207,13 +207,15 @@ class PIDController:
 class PositionPIDController:
     """位置PID控制器类"""
     
-    def __init__(self, params: Dict = controller_params.pid_x):
+    def __init__(self, params: Dict = None):
         """
         初始化位置PID控制器
         
         参数:
             params: 控制器参数
         """
+        if params is None:
+            params = controller_params.pid_position
         self.pid_x = PIDController('X', params)
         self.pid_y = PIDController('Y', params)
         self.name = "PositionPID"
@@ -259,13 +261,15 @@ class PositionPIDController:
 class AttitudePIDController:
     """姿态PID控制器类"""
     
-    def __init__(self, params: Dict = controller_params.pid_theta):
+    def __init__(self, params: Dict = None):
         """
         初始化姿态PID控制器
         
         参数:
             params: 控制器参数
         """
+        if params is None:
+            params = controller_params.pid_angle
         self.pid_theta = PIDController('Theta', params)
         self.name = "AttitudePID"
     
@@ -303,51 +307,146 @@ class AttitudePIDController:
         """获取性能指标"""
         return self.pid_theta.get_performance_metrics()
 
+
+class VelocityPIDController:
+    """速度PID控制器类"""
+    
+    def __init__(self, params: Dict = None):
+        """
+        初始化速度PID控制器
+        
+        参数:
+            params: 控制器参数
+        """
+        if params is None:
+            params = controller_params.pid_position
+        
+        self.pid_vx = PIDController('Vx', params)
+        self.pid_vy = PIDController('Vy', params)
+        self.name = "VelocityPID"
+    
+    def update(self, current_vel: np.ndarray, target_vel: np.ndarray, 
+               current_time: float) -> tuple:
+        """
+        更新速度控制器
+        
+        参数:
+            current_vel: 当前速度 [vx, vy]
+            target_vel: 目标速度 [vx, vy]
+            current_time: 当前时间
+            
+        返回:
+            force_output: 控制力 [Fx, Fy]
+            components: 控制分量信息
+        """
+        fx, components_x = self.pid_vx.get_controller_output(
+            current_vel[0], target_vel[0], current_time
+        )
+        fy, components_y = self.pid_vy.get_controller_output(
+            current_vel[1], target_vel[1], current_time
+        )
+        
+        return np.array([fx, fy]), {'x': components_x, 'y': components_y}
+    
+    def reset(self):
+        """重置控制器"""
+        self.pid_vx.reset()
+        self.pid_vy.reset()
+    
+    def get_performance_metrics(self) -> Dict:
+        """获取性能指标"""
+        return {
+            'vx': self.pid_vx.get_performance_metrics(),
+            'vy': self.pid_vy.get_performance_metrics()
+        }
+
+
+class AngularVelocityPIDController:
+    """角速度PID控制器类"""
+    
+    def __init__(self, params: Dict = None):
+        """
+        初始化角速度PID控制器
+        
+        参数:
+            params: 控制器参数
+        """
+        if params is None:
+            params = controller_params.pid_angle
+        
+        self.pid_omega = PIDController('Omega', params)
+        self.name = "AngularVelocityPID"
+    
+    def update(self, current_omega: float, target_omega: float, 
+               current_time: float) -> tuple:
+        """
+        更新角速度控制器
+        
+        参数:
+            current_omega: 当前角速度 [rad/s]
+            target_omega: 目标角速度 [rad/s]
+            current_time: 当前时间
+            
+        返回:
+            moment_output: 控制力矩 Mz
+            components: 控制分量信息
+        """
+        mz, components = self.pid_omega.get_controller_output(
+            current_omega, target_omega, current_time
+        )
+        
+        return mz, components
+    
+    def reset(self):
+        """重置控制器"""
+        self.pid_omega.reset()
+    
+    def get_performance_metrics(self) -> Dict:
+        """获取性能指标"""
+        return self.pid_omega.get_performance_metrics()
+
+
 class TripleDOFPIDController:
     """三自由度PID控制器"""
     
-    def __init__(self, position_params: Dict = None, attitude_params: Dict = None):
+    def __init__(self, position_params: Dict = None, attitude_params: Dict = None,
+                 control_mode: str = "velocity"):
         """
         初始化三自由度PID控制器
         
         参数:
-            position_params: 位置控制器参数
-            attitude_params: 姿态控制器参数
+            position_params: 位置/速度控制器参数
+            attitude_params: 姿态/角速度控制器参数
+            control_mode: 控制模式 ("position" 或 "velocity")
         """
-        default_position_params = {
-            'kp': 5000.0,
-            'ki': 100.0,
-            'kd': 8000.0,
-            'output_limit': 30000.0,
-            'integral_limit': 50000.0
-        }
-        
-        default_attitude_params = {
-            'kp': 30000.0,
-            'ki': 500.0,
-            'kd': 50000.0,
-            'output_limit': 100000.0,
-            'integral_limit': 200000.0
-        }
-        
         if position_params is None:
-            position_params = default_position_params
+            position_params = controller_params.pid_position
         
         if attitude_params is None:
-            attitude_params = default_attitude_params
+            attitude_params = controller_params.pid_angle
         
         self.position_controller = PositionPIDController(position_params)
         self.attitude_controller = AttitudePIDController(attitude_params)
+        self.velocity_controller = VelocityPIDController(position_params)
+        self.angular_velocity_controller = AngularVelocityPIDController(attitude_params)
+        
+        self.control_mode = control_mode
         self.name = "TripleDOFPID"
     
-    def update(self, current_state: np.ndarray, target_state: np.ndarray, 
+    def set_control_mode(self, mode: str) -> None:
+        """设置控制模式"""
+        self.control_mode = mode
+    
+    def update(self, current_state: np.ndarray, target: np.ndarray, 
                current_time: float, current_velocity: np.ndarray = None) -> Tuple[np.ndarray, Dict]:
         """
         更新三自由度控制器
         
         参数:
             current_state: 当前状态 [x, y, θ, vx, vy, ωθ]
-            target_state: 目标状态 [x, y, θ, vx, vy, ωθ]
+            target: 目标值 - 模式不同时含义不同:
+                    - position模式: [x, y, θ, ...]
+                    - velocity模式: [vx, vy, ωθ]
             current_time: 当前时间
             current_velocity: 当前速度 [vx, vy, ωθ]（可选）
             
@@ -355,26 +454,37 @@ class TripleDOFPIDController:
             control_output: 控制输出 [Fx, Fy, Mz]
             components: 控制分量信息
         """
-        # 分离位置和姿态
-        current_pos = current_state[:2]
-        current_theta = current_state[2]
+        if self.control_mode == "velocity":
+            current_vel = current_velocity[:2] if current_velocity is not None else current_state[3:5]
+            current_omega = current_velocity[2] if current_velocity is not None else current_state[5]
+            
+            target_vx, target_vy = target[0], target[1]
+            target_omega = target[2]
+            
+            force_output, pos_components = self.velocity_controller.update(
+                current_vel, np.array([target_vx, target_vy]), current_time
+            )
+            
+            moment_output, att_components = self.angular_velocity_controller.update(
+                current_omega, target_omega, current_time
+            )
+        else:
+            current_pos = current_state[:2]
+            current_theta = current_state[2]
+            
+            target_pos = target[:2]
+            target_theta = target[2]
+            
+            force_output, pos_components = self.position_controller.update(
+                current_pos, target_pos, current_time,
+                current_velocity[:2] if current_velocity is not None else None
+            )
+            
+            moment_output, att_components = self.attitude_controller.update(
+                current_theta, target_theta, current_time,
+                current_velocity[2] if current_velocity is not None else None
+            )
         
-        target_pos = target_state[:2]
-        target_theta = target_state[2]
-        
-        # 更新位置控制
-        force_output, pos_components = self.position_controller.update(
-            current_pos, target_pos, current_time,
-            current_velocity[:2] if current_velocity is not None else None
-        )
-        
-        # 更新姿态控制
-        moment_output, att_components = self.attitude_controller.update(
-            current_theta, target_theta, current_time,
-            current_velocity[2] if current_velocity is not None else None
-        )
-        
-        # 组合输出
         control_output = np.array([force_output[0], force_output[1], moment_output])
         
         components = {
@@ -390,12 +500,16 @@ class TripleDOFPIDController:
         """重置所有控制器"""
         self.position_controller.reset()
         self.attitude_controller.reset()
+        self.velocity_controller.reset()
+        self.angular_velocity_controller.reset()
     
     def get_performance_metrics(self) -> Dict:
         """获取性能指标"""
         return {
             'position': self.position_controller.get_performance_metrics(),
-            'attitude': self.attitude_controller.get_performance_metrics()
+            'attitude': self.attitude_controller.get_performance_metrics(),
+            'velocity': self.velocity_controller.get_performance_metrics(),
+            'angular_velocity': self.angular_velocity_controller.get_performance_metrics()
         }
     
     def adjust_gains(self, position_params: Dict = None, attitude_params: Dict = None):
@@ -403,15 +517,18 @@ class TripleDOFPIDController:
         调整控制器参数
         
         参数:
-            position_params: 新的位置控制参数
-            attitude_params: 新的姿态控制参数
+            position_params: 新的位置/速度控制参数
+            attitude_params: 新的姿态/角速度控制参数
         """
         if position_params is not None:
             self.position_controller.pid_x.adjust_gains(position_params)
             self.position_controller.pid_y.adjust_gains(position_params)
+            self.velocity_controller.pid_vx.adjust_gains(position_params)
+            self.velocity_controller.pid_vy.adjust_gains(position_params)
         
         if attitude_params is not None:
             self.attitude_controller.pid_theta.adjust_gains(attitude_params)
+            self.angular_velocity_controller.pid_omega.adjust_gains(attitude_params)
 
 def test_pid_controller():
     """测试PID控制器"""

@@ -12,10 +12,7 @@ from .core.control_engine import (
     ControlOutput,
     ControllerStatus
 )
-from .core.path_tracker import (
-    PathTracker,
-    PathTrackingOutput
-)
+from .core.path_tracker import PathTracker
 
 __all__ = [
     'ControlEngine',
@@ -26,5 +23,4 @@ __all__ = [
     'ControlOutput',
     'ControllerStatus',
     'PathTracker',
-    'PathTrackingOutput',
 ]

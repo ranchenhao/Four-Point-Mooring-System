@@ -5,8 +5,10 @@
 
 import numpy as np
 from typing import Dict, Optional
+from common.logger import get_logger
 from .pid_controller import TripleDOFPIDController
 from .force_allocator import WeightedForceAllocator
+from .path_tracker import PathTracker
 from ..estimation.eskf import ESKF
 from ..estimation.angle_filter import AngleFilterArray
 from ..dynamics.rope_model import RopeModel
@@ -14,6 +16,8 @@ from common.data_structs import (
     SensorData, ControlTarget, ControlOutput, ControllerStatus, ControlMode
 )
 from common.data_structs import PathWaypoint
+
+log = get_logger(__name__)
 
 
 class ControlEngine:
@@ -89,22 +93,57 @@ class ControlEngine:
         返回:
             ControlOutput: 控制输出对象
         """
+        log.debug(f"compute_control: t={sensor_data.timestamp:.3f}")
+        
         current_time = sensor_data.timestamp
         dt = current_time - self.last_time if self.last_time > 0 else 0.1
         self.last_time = current_time
+        log.debug(f"dt={dt:.3f}s")
         
+        log.debug("Stage 1: 状态估计 (ESKF)")
         estimated_state = self._estimate_state(sensor_data, dt)
+        log.debug(f"Estimated: pos=({estimated_state[0]:.3f}, {estimated_state[1]:.3f}), "
+              f"theta={np.degrees(estimated_state[2]):.2f}deg, "
+              f"vel=({estimated_state[3]:.3f}, {estimated_state[4]:.3f}), "
+              f"omega={np.degrees(estimated_state[5]):.2f}deg/s")
+        
+        log.debug("Stage 2: 控制律计算 (PID)")
+        target_vx, target_vy, target_omega = 0.0, 0.0, 0.0
+        
+        if control_target.mode == ControlMode.AUTO:
+            log.debug(f"Control target: mode=AUTO, target_velocity={control_target.target_velocity}")
+        else:
+            if control_target.manual_velocity_cmd is not None:
+                target_vx = control_target.manual_velocity_cmd[0]
+                target_vy = control_target.manual_velocity_cmd[1]
+            if control_target.manual_heading_cmd is not None:
+                target_omega = control_target.manual_heading_cmd
+            log.debug(f"Control target: mode=MANUAL, vx={target_vx:.3f}, vy={target_vy:.3f}, omega={target_omega:.3f}")
+        
         control_output, components = self._compute_control_law(
             estimated_state, control_target, current_time
         )
+        log.debug(f"Control output: Fx={control_output[0]:.3f}N, Fy={control_output[1]:.3f}N, M={control_output[2]:.3f}Nm")
+        pos_err = abs(components['position']['x']['error']) + abs(components['position']['y']['error'])
+        heading_err = abs(components['attitude']['error'])
+        log.debug(f"Components: pos_err={pos_err:.3f}, heading_err={heading_err:.3f}")
+        
+        log.debug("Stage 3: 力分配")
         rope_tensions, validation = self._allocate_forces(
             control_output, sensor_data.angles
         )
+        log.debug(f"Rope tensions: [{', '.join(f'{t:.1f}' for t in rope_tensions)}] N")
+        is_valid = validation['constraints']['min_ok'] and validation['constraints']['max_ok']
+        log.debug(f"Validation: valid={is_valid}, force_err={validation['force_error']:.3f}")
+        
+        log.debug("Stage 4: 电机扭矩计算")
         motor_torques = self._compute_motor_torques(rope_tensions)
+        log.debug(f"Motor torques: [{', '.join(f'{t:.1f}' for t in motor_torques)}] Nm")
         
         self.last_tensions = rope_tensions
         
-        error_covariance = np.diag(self.eskf.get_state_covariance()[:6, :6])
+        error_covariance = self.eskf.get_state_covariance()[:6, :6]
+        log.debug(f"Stage 5: 构建输出, cov diag=[{', '.join(f'{e:.3f}' for e in error_covariance.diagonal())}]")
         
         return ControlOutput(
             motor_torques=motor_torques,
@@ -140,6 +179,13 @@ class ControlEngine:
         current_time: float
     ) -> tuple:
         """计算控制律"""
+        current_x = estimated_state[0]
+        current_y = estimated_state[1]
+        current_theta = estimated_state[2]
+        current_vx = estimated_state[3]
+        current_vy = estimated_state[4]
+        current_omega = estimated_state[5]
+
         if control_target.mode == ControlMode.AUTO:
             from .path_tracker import PathTracker
             if self.path_tracker is None:
@@ -148,33 +194,50 @@ class ControlEngine:
             if control_target.path_waypoints is not None:
                 self.path_tracker.set_path(control_target.path_waypoints)
             
+            target_vx = 0.0
+            target_vy = 0.0
+            target_omega = 0.0
+            
             if control_target.target_velocity is not None:
-                tracking_output = self.path_tracker.compute_target(
-                    estimated_state, control_target.target_velocity
-                )
-                target_state = np.array([
-                    tracking_output.target_x,
-                    tracking_output.target_y,
-                    tracking_output.target_theta,
-                    tracking_output.target_vx,
-                    tracking_output.target_vy,
-                    tracking_output.target_omega
-                ])
+                tracking = self.path_tracker.compute_target(estimated_state)
+                target_x = tracking['target_x']
+                target_y = tracking['target_y']
+                
+                dx = target_x - current_x
+                dy = target_y - current_y
+                dist = np.sqrt(dx**2 + dy**2)
+                
+                if dist > 1e-6:
+                    target_heading = np.arctan2(dy, dx)
+                    target_vx = control_target.target_velocity * np.cos(target_heading)
+                    target_vy = control_target.target_velocity * np.sin(target_heading)
+                    
+                    angle_diff = target_heading - current_theta
+                    # 将角度差规范化到 -π, π 范围，即取最短旋转路径
+                    angle_diff = np.arctan2(np.sin(angle_diff), np.cos(angle_diff))
+                    target_omega = angle_diff
             else:
-                target_state = estimated_state.copy()
-                target_state[3:6] = 0.0
+                target_vx = 0.0
+                target_vy = 0.0
+                target_omega = 0.0
         else:
-            target_state = estimated_state.copy()
-
             if control_target.manual_velocity_cmd is not None:
-                target_state[3] = control_target.manual_velocity_cmd[0]
-                target_state[4] = control_target.manual_velocity_cmd[1]
+                target_vx = control_target.manual_velocity_cmd[0]
+                target_vy = control_target.manual_velocity_cmd[1]
+            else:
+                target_vx = 0.0
+                target_vy = 0.0
 
             if control_target.manual_heading_cmd is not None:
-                target_state[5] = control_target.manual_heading_cmd
+                target_omega = control_target.manual_heading_cmd
+            else:
+                target_omega = 0.0
+
+        target_velocity = np.array([target_vx, target_vy, target_omega])
+        current_velocity = np.array([current_vx, current_vy, current_omega])
         
         return self.pid_controller.update(
-            estimated_state, target_state, current_time, estimated_state[3:6]
+            estimated_state, target_velocity, current_time, current_velocity
         )
     
     def _allocate_forces(

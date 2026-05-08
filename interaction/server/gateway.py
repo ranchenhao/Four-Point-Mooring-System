@@ -62,7 +62,7 @@ class InteractionGateway:
         """初始化默认控制目标"""
         self._current_control_target = ControlTarget(
             mode=ControlMode.MANUAL,
-            manual_velocity_cmd=None,
+            manual_velocity_cmd=[0, 0],
             manual_heading_cmd=0.0,
             path_waypoints=None,
             target_velocity=self._target_velocity
@@ -164,13 +164,7 @@ class InteractionGateway:
         """处理目标速度设置"""
         velocity = payload.get('velocity', 0.5)
         self._target_velocity = velocity
-        self._current_control_target = ControlTarget(
-            mode=self._current_control_target.mode,
-            manual_velocity_cmd=self._current_control_target.manual_velocity_cmd,
-            manual_heading_cmd=self._current_control_target.manual_heading_cmd,
-            path_waypoints=self._current_control_target.path_waypoints,
-            target_velocity=velocity
-        )
+        self._current_control_target.target_velocity = velocity
         return {'status': 'success', 'velocity': velocity}
     
     def _handle_load_path(self, payload: Dict) -> Dict:
@@ -237,19 +231,19 @@ class InteractionGateway:
                 },
                 'pid': {
                     'x': {
-                        'kp': {'min': 0, 'max': controller_params.pid_x['output_limit']},
-                        'ki': {'min': 0, 'max': controller_params.pid_x['output_limit']},
-                        'kd': {'min': 0, 'max': controller_params.pid_x['output_limit']}
+                        'kp': {'min': 0, 'max': controller_params.pid_position['output_limit']},
+                        'ki': {'min': 0, 'max': controller_params.pid_position['output_limit']},
+                        'kd': {'min': 0, 'max': controller_params.pid_position['output_limit']}
                     },
                     'y': {
-                        'kp': {'min': 0, 'max': controller_params.pid_y['output_limit']},
-                        'ki': {'min': 0, 'max': controller_params.pid_y['output_limit']},
-                        'kd': {'min': 0, 'max': controller_params.pid_y['output_limit']}
+                        'kp': {'min': 0, 'max': controller_params.pid_position['output_limit']},
+                        'ki': {'min': 0, 'max': controller_params.pid_position['output_limit']},
+                        'kd': {'min': 0, 'max': controller_params.pid_position['output_limit']}
                     },
                     'theta': {
-                        'kp': {'min': 0, 'max': controller_params.pid_theta['output_limit']},
-                        'ki': {'min': 0, 'max': controller_params.pid_theta['output_limit']},
-                        'kd': {'min': 0, 'max': controller_params.pid_theta['output_limit']}
+                        'kp': {'min': 0, 'max': controller_params.pid_angle['output_limit']},
+                        'ki': {'min': 0, 'max': controller_params.pid_angle['output_limit']},
+                        'kd': {'min': 0, 'max': controller_params.pid_angle['output_limit']}
                     }
                 }
             }

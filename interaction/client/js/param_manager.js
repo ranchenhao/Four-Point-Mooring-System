@@ -8,6 +8,15 @@ export class ParameterManager {
         this.validator = validator;
         this.elements = this.cacheElements();
         this.currentParams = {};
+        this.serverConfig = null;
+    }
+    
+    /**
+     * 设置服务器返回的PID参数配置
+     * @param {Object} pidConfig - 服务器返回的pid配置
+     */
+    setConfigFromServer(pidConfig) {
+        this.serverConfig = pidConfig;
     }
     
     /**
@@ -73,7 +82,7 @@ export class ParameterManager {
      * @returns {Object|null} 参数信息
      */
     getParamInfo(paramName) {
-        const params = {
+        const defaultParams = {
             'pid_x_kp': { description: 'PID_X_KP', min: 0, max: 100000 },
             'pid_x_ki': { description: 'PID_X_KI', min: 0, max: 100000 },
             'pid_x_kd': { description: 'PID_X_KD', min: 0, max: 200000 },
@@ -87,7 +96,33 @@ export class ParameterManager {
             'motor_max_speed': { description: 'MOTOR_MAX_SPEED', min: 0, max: 10 }
         };
         
-        return params[paramName] || null;
+        const defaultInfo = defaultParams[paramName] || null;
+        if (!defaultInfo || !this.serverConfig) {
+            return defaultInfo;
+        }
+        
+        const paramMap = {
+            'pid_x_kp': ['x', 'kp'],
+            'pid_x_ki': ['x', 'ki'],
+            'pid_x_kd': ['x', 'kd'],
+            'pid_y_kp': ['y', 'kp'],
+            'pid_y_ki': ['y', 'ki'],
+            'pid_y_kd': ['y', 'kd'],
+            'pid_theta_kp': ['theta', 'kp'],
+            'pid_theta_ki': ['theta', 'ki'],
+            'pid_theta_kd': ['theta', 'kd']
+        };
+        
+        const [axis, param] = paramMap[paramName] || [null, null];
+        if (axis && param && this.serverConfig[axis] && this.serverConfig[axis][param]) {
+            return {
+                ...defaultInfo,
+                min: this.serverConfig[axis][param].min,
+                max: this.serverConfig[axis][param].max
+            };
+        }
+        
+        return defaultInfo;
     }
     
     /**

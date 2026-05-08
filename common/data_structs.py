@@ -61,19 +61,6 @@ class ControlOutput:
 
 
 @dataclass
-class PathTrackingOutput:
-    """路径追踪输出"""
-    target_x: float
-    target_y: float
-    target_theta: float
-    target_vx: float
-    target_vy: float
-    target_omega: float
-    lookahead_index: int
-    distance_to_path: float
-
-
-@dataclass
 class ControllerStatus:
     """控制器状态"""
     is_running: bool

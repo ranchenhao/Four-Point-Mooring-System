@@ -5,13 +5,13 @@
 
 import numpy as np
 from typing import List, Tuple
-from common.data_structs import PathWaypoint, PathTrackingOutput
+from common.data_structs import PathWaypoint
 
 
 class PathTracker:
     """路径追踪算法"""
     
-    def __init__(self, lookahead_distance: float = 2.0):
+    def __init__(self, lookahead_distance: float = 1.0):
         """
         初始化路径追踪器
         
@@ -44,33 +44,25 @@ class PathTracker:
     
     def compute_target(
         self, 
-        current_state: np.ndarray, 
-        target_velocity: float
-    ) -> PathTrackingOutput:
+        current_state: np.ndarray
+    ) -> dict:
         """
-        计算当前目标
+        计算当前目标位置
         
         参数:
             current_state: 当前状态 [x, y, theta, vx, vy, omega]
-            target_velocity: 目标平移速度 [m/s]
             
         返回:
-            PathTrackingOutput: 追踪输出
+            dict: 包含 target_x, target_y, lookahead_index
         """
         if len(self.waypoints) == 0:
-            return PathTrackingOutput(
-                target_x=0.0,
-                target_y=0.0,
-                target_theta=0.0,
-                target_vx=0.0,
-                target_vy=0.0,
-                target_omega=0.0,
-                lookahead_index=0,
-                distance_to_path=0.0
-            )
+            return {
+                'target_x': 0.0,
+                'target_y': 0.0,
+                'lookahead_index': 0
+            }
         
         current_x, current_y = current_state[0], current_state[1]
-        current_theta = current_state[2]
         
         self.current_index = self._find_closest_waypoint(current_x, current_y)
         self.current_lookahead_index = self._find_lookahead_point(
@@ -83,24 +75,11 @@ class PathTracker:
         
         target_wp = self.waypoints[self.current_lookahead_index]
         
-        target_theta = self._compute_target_heading(
-            current_x, current_y, 
-            target_wp.x, target_wp.y,
-            current_theta
-        )
-        
-        distance_to_path = self._compute_distance_to_path(current_x, current_y)
-        
-        return PathTrackingOutput(
-            target_x=target_wp.x,
-            target_y=target_wp.y,
-            target_theta=target_theta,
-            target_vx=target_velocity * np.cos(target_theta),
-            target_vy=target_velocity * np.sin(target_theta),
-            target_omega=0.0,
-            lookahead_index=self.current_lookahead_index,
-            distance_to_path=distance_to_path
-        )
+        return {
+            'target_x': target_wp.x,
+            'target_y': target_wp.y,
+            'lookahead_index': self.current_lookahead_index
+        }
     
     def is_path_complete(self) -> bool:
         """判断路径是否完成"""
@@ -136,26 +115,6 @@ class PathTracker:
                 return i
         
         return len(self.waypoints) - 1
-    
-    def _compute_target_heading(
-        self, current_x: float, current_y: float,
-        target_x: float, target_y: float,
-        current_theta: float
-    ) -> float:
-        """计算目标朝向"""
-        dx = target_x - current_x
-        dy = target_y - current_y
-        dist = np.sqrt(dx**2 + dy**2)
-        
-        if dist < 1e-6:
-            return current_theta
-        
-        target_theta = np.arctan2(dy, dx)
-        
-        angle_diff = target_theta - current_theta
-        angle_diff = np.arctan2(np.sin(angle_diff), np.cos(angle_diff))
-        
-        return target_theta
     
     def _compute_distance_to_path(self, x: float, y: float) -> float:
         """计算到路径的垂直距离"""

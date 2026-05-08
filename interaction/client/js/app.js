@@ -186,9 +186,14 @@ class MarineControlApp {
         this._paramsFetched = true;
         this.wsClient.getParams();
         this.wsClient.onResponse((data) => {
-            if (data.data && data.data.data && data.data.data.velocity) {
+            if (data.data && data.data.data) {
                 this.validator.setConfigFromServer(data.data.data);
-                this.updateJoystickLimits(data.data.data.velocity);
+                if (data.data.data.pid) {
+                    this.paramManager.setConfigFromServer(data.data.data.pid);
+                }
+                if (data.data.data.velocity) {
+                    this.updateJoystickLimits(data.data.data.velocity);
+                }
             }
         });
     }
