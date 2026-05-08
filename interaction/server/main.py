@@ -5,7 +5,7 @@ Interaction Server Main Entry Point
 from .gateway import InteractionGateway
 from .communication.websocket_server import AsyncWebSocketServer, WebSocketServerRunner
 from .communication.modbus_client import ModbusClient
-from control.interface.control_api import ControlAPI
+from control.core.control_engine import ControlEngine
 from config import communication_params, controller_params
 from common.logger import get_logger
 import numpy as np
@@ -39,9 +39,9 @@ def main():
     
     gateway = InteractionGateway(communication_params.__dict__)
 
-    control_api = ControlAPI(controller_params.__dict__)
-    control_api.initialize(np.zeros(6))
-    gateway.set_control_api(control_api)
+    control_engine = ControlEngine(controller_params.__dict__)
+    control_engine.initialize(np.zeros(6))
+    gateway.set_control_engine(control_engine)
 
     websocket_runner = WebSocketServerRunner(websocket_server)
     websocket_server.set_command_handler(gateway.handle_client_command)

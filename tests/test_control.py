@@ -6,7 +6,7 @@ import numpy as np
 import sys
 sys.path.insert(0, '..')
 
-from control.interface.control_api import ControlAPI
+from control.core.control_engine import ControlEngine
 from common.data_structs import (
     ControlMode, SensorData, PathWaypoint, ControlTarget
 )
@@ -15,15 +15,15 @@ from common.logger import get_logger
 log = get_logger(__name__)
 
 
-def test_control_api():
+def test_control_engine():
     """测试控制API"""
     log.info("测试控制API...")
     
     config = {}
-    control_api = ControlAPI(config)
+    control_engine = ControlEngine(config)
     
     initial_state = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-    control_api.initialize(initial_state)
+    control_engine.initialize(initial_state)
     
     sensor_data = SensorData(
         gps_x=0.0,
@@ -47,12 +47,12 @@ def test_control_api():
         target_velocity=0.5
     )
     
-    control_output = control_api.compute_control(sensor_data, control_target)
+    control_output = control_engine.compute_control(sensor_data, control_target)
     
     log.debug(f"控制输出: {control_output.motor_torques}")
     log.debug(f"估计状态: {control_output.estimated_state}")
     
-    status = control_api.get_controller_status()
+    status = control_engine.get_controller_status()
     log.debug(f"控制器状态: {status}")
     
     log.success("控制API测试完成!")
@@ -88,7 +88,7 @@ def test_path_tracker():
 
 if __name__ == "__main__":
     try:
-        test_control_api()
+        test_control_engine()
         test_path_tracker()
         log.success("所有测试通过!")
     except Exception as e:

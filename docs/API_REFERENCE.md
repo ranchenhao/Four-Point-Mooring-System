@@ -2,16 +2,16 @@
 
 ## 控制模块 API
 
-### ControlAPI
+### ControlEngine
 
 控制模块的统一对外接口，提供船舶定位控制功能。
 
 #### 初始化
 
 ```python
-from control.interface.control_api import ControlAPI
+from control.core.control_engine import ControlEngine
 
-control_api = ControlAPI(config)
+control_engine = ControlEngine(config)
 ```
 
 **参数**:
@@ -24,7 +24,7 @@ control_api = ControlAPI(config)
 初始化控制器状态。
 
 ```python
-control_api.initialize(initial_state)
+control_engine.initialize(initial_state)
 ```
 
 **参数**:
@@ -35,7 +35,7 @@ control_api.initialize(initial_state)
 计算控制输出（核心接口）。
 
 ```python
-control_output = control_api.compute_control(sensor_data, control_target)
+control_output = control_engine.compute_control(sensor_data, control_target)
 ```
 
 **参数**:
@@ -50,7 +50,7 @@ control_output = control_api.compute_control(sensor_data, control_target)
 获取控制器状态。
 
 ```python
-status = control_api.get_controller_status()
+status = control_engine.get_controller_status()
 ```
 
 **返回**:
@@ -61,7 +61,7 @@ status = control_api.get_controller_status()
 在线更新控制器参数。
 
 ```python
-control_api.update_controller_params(params)
+control_engine.update_controller_params(params)
 ```
 
 **参数**:
@@ -72,7 +72,7 @@ control_api.update_controller_params(params)
 设置控制模式。
 
 ```python
-control_api.set_mode(ControlMode.AUTO)
+control_engine.set_mode(ControlMode.AUTO)
 ```
 
 **参数**:
@@ -83,7 +83,7 @@ control_api.set_mode(ControlMode.AUTO)
 加载路径点序列。
 
 ```python
-control_api.load_path(waypoints)
+control_engine.load_path(waypoints)
 ```
 
 **参数**:
@@ -441,13 +441,13 @@ class ControllerStatus:
 
 ```python
 import numpy as np
-from control.interface.control_api import ControlAPI
+from control.core.control_engine import ControlEngine
 from common.data_structs import ControlMode, SensorData, PathWaypoint, ControlTarget
 
 # 初始化控制API
-control_api = ControlAPI({})
+control_engine = ControlEngine({})
 initial_state = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-control_api.initialize(initial_state)
+control_engine.initialize(initial_state)
 
 # 创建传感器数据
 sensor_data = SensorData(
@@ -466,7 +466,7 @@ control_target = ControlTarget(
 )
 
 # 计算控制输出
-control_output = control_api.compute_control(sensor_data, control_target)
+control_output = control_engine.compute_control(sensor_data, control_target)
 print(f"电机扭矩: {control_output.motor_torques}")
 ```
 

@@ -3,8 +3,8 @@ Control Module - 船舶定位控制系统
 提供纯逻辑计算的控制算法，不依赖硬件IO或网络通信
 """
 
-from .interface.control_api import (
-    ControlAPI,
+from .core.control_engine import (
+    ControlEngine,
     ControlMode,
     SensorData,
     PathWaypoint,
@@ -16,10 +16,9 @@ from .core.path_tracker import (
     PathTracker,
     PathTrackingOutput
 )
-from .core.controller_engine import ControllerEngine
 
 __all__ = [
-    'ControlAPI',
+    'ControlEngine',
     'ControlMode',
     'SensorData',
     'PathWaypoint',
@@ -28,5 +27,4 @@ __all__ = [
     'ControllerStatus',
     'PathTracker',
     'PathTrackingOutput',
-    'ControllerEngine'
 ]

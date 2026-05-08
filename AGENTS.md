@@ -39,17 +39,15 @@ control/
 │   ├── pid_controller.py     # PID controller
 │   ├── force_allocator.py    # Force allocation
 │   ├── path_tracker.py       # Path tracking logic (NEW)
-│   └── controller_engine.py  # Controller engine
+│   └── control_engine.py  # Controller engine
 ├── dynamics/                 # Dynamics for control
 │   └── rope_model.py         # Rope tension model
 ├── estimation/               # State estimation
 │   ├── eskf.py              # Error-state Kalman filter
 │   └── angle_filter.py      # Angle sensor filtering
-├── utils/                    # Common utilities
-│   ├── rotation.py          # Rotation math
-│   └── data_structs.py      # Data structures
-└── interface/                # External interface
-    └── control_api.py       # Unified control API
+└── utils/                    # Common utilities
+    ├── rotation.py          # Rotation math
+    └── data_structs.py      # Data structures
 ```
 
 ### Interaction Module (`interaction/`)

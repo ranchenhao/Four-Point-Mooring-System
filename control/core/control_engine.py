@@ -13,9 +13,10 @@ from ..dynamics.rope_model import RopeModel
 from common.data_structs import (
     SensorData, ControlTarget, ControlOutput, ControllerStatus, ControlMode
 )
+from common.data_structs import PathWaypoint
 
 
-class ControllerEngine:
+class ControlEngine:
     """
     控制器引擎
     
@@ -245,3 +246,15 @@ class ControllerEngine:
             'current_mode': self.current_mode.value,
             'is_running': self.is_running
         }
+
+    def load_path(self, waypoints: list) -> None:
+        """加载路径点序列"""
+        if self.path_tracker is None:
+            self.path_tracker = PathTracker(lookahead_distance=2.0)
+        self.path_tracker.set_path(waypoints)
+
+    def is_path_complete(self) -> bool:
+        """判断路径是否完成"""
+        if self.path_tracker is not None:
+            return self.path_tracker.is_path_complete()
+        return False

@@ -26,9 +26,7 @@
 
 **核心组件**:
 ```
-ControlAPI (对外接口)
-    ↓
-ControllerEngine (控制引擎)
+ControlEngine (控制引擎)
     ↓
 ├── ESKF (状态估计)
 ├── PathTracker (路径追踪)
@@ -38,7 +36,7 @@ ControllerEngine (控制引擎)
 
 **接口定义**:
 ```python
-class ControlAPI:
+class ControlEngine:
     def initialize(initial_state: np.ndarray) -> None
     def reset() -> None
     def compute_control(sensor_data: SensorData, target: ControlTarget) -> ControlOutput
@@ -137,7 +135,7 @@ class SimulationModbusServer:
 
 ```
 1. Modbus Client读取寄存器 → SensorData
-2. ControlAPI.compute_control(SensorData, Target) → ControlOutput
+2. ControlEngine.compute_control(SensorData, Target) → ControlOutput
 3. Modbus Client写入寄存器 ← ControlOutput.motor_torques
 4. 数据库存储数据
 ```
@@ -145,8 +143,8 @@ class SimulationModbusServer:
 ### 状态推送 (1Hz)
 
 ```
-1. ControlAPI.get_controller_status() → ControllerStatus
-2. ControlAPI.get_internal_state() → Dict
+1. ControlEngine.get_controller_status() → ControllerStatus
+2. ControlEngine.get_internal_state() → Dict
 3. WebSocket Server推送 → Web客户端
 ```
 
@@ -265,7 +263,7 @@ modbus_client = ModbusTCPClient(host='192.168.1.100', port=10502)
 
 ### 控制算法扩展
 
-通过实现新的控制器类并集成到`ControllerEngine`中:
+通过实现新的控制器类并集成到`ControlEngine`中:
 
 ```python
 class NewController:
@@ -274,7 +272,7 @@ class NewController:
         pass
 
 # 集成到控制引擎
-controller_engine.add_controller(NewController())
+control_engine.add_controller(NewController())
 ```
 
 ## 性能优化

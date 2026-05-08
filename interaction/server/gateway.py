@@ -40,7 +40,7 @@ class InteractionGateway:
         self.config = config
         self._gateway_active = False
         self.is_running = False
-        self.control_api = None
+        self.control_engine = None
         self.modbus_client = None
         self.websocket_server = None
         self.ws_runner = None
@@ -70,8 +70,8 @@ class InteractionGateway:
     
     def start(self) -> None:
         """启动网关"""
-        if self.control_api is None:
-            raise RuntimeError("control_api 必须在启动前初始化")
+        if self.control_engine is None:
+            raise RuntimeError("control_engine 必须在启动前初始化")
         
         self._gateway_active = True
         self.is_running = False  # 默认停止，需要客户端显式启动
@@ -157,7 +157,7 @@ class InteractionGateway:
         mode = payload.get('mode', 'MANUAL')
         self.current_mode = mode
         control_mode = ControlMode.MANUAL if mode == 'MANUAL' else ControlMode.AUTO
-        self.control_api.set_mode(control_mode)
+        self.control_engine.set_mode(control_mode)
         return {'status': 'success', 'mode': mode}
     
     def _handle_set_target_velocity(self, payload: Dict) -> Dict:
@@ -188,7 +188,7 @@ class InteractionGateway:
             manual_heading_cmd=None
         )
 
-        self.control_api.load_path(wp_objects)
+        self.control_engine.load_path(wp_objects)
         return {'status': 'success', 'waypoints_count': len(waypoints)}
     
     def _handle_manual_control(self, payload: Dict) -> Dict:
@@ -218,7 +218,7 @@ class InteractionGateway:
     
     def _handle_update_params(self, payload: Dict) -> Dict:
         """处理参数更新"""
-        self.control_api.update_controller_params(payload)
+        self.control_engine.update_controller_params(payload)
         return {'status': 'success'}
     
     def _handle_get_params(self, payload: Dict) -> Dict:
@@ -270,7 +270,7 @@ class InteractionGateway:
     def update_parameters(self, params: Dict) -> bool:
         """在线更新参数"""
         try:
-            self.control_api.update_controller_params(params)
+            self.control_engine.update_controller_params(params)
             return True
         except Exception as e:
             log.error(f"参数更新失败: {e}")
@@ -315,7 +315,7 @@ class InteractionGateway:
                     timestamp=time.time()
                 )
 
-                control_output = self.control_api.compute_control(
+                control_output = self.control_engine.compute_control(
                     sensor_data, self._current_control_target
                 )
                 motor_torques = control_output.motor_torques
@@ -466,9 +466,9 @@ class InteractionGateway:
             log.error(f"读取当前轨迹失败: {e}")
             return []
     
-    def set_control_api(self, control_api):
+    def set_control_engine(self, control_engine):
         """设置控制模块接口"""
-        self.control_api = control_api
+        self.control_engine = control_engine
     
     def set_modbus_client(self, modbus_client):
         """设置Modbus客户端"""
