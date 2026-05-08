@@ -13,6 +13,8 @@ import selectors
 from common.logger import get_logger
 from config.vessel_params import VesselParams
 from config.sensor_params import SensorParams
+from common.dynamics.rope_model import RopeModel
+from common.dynamics.vessel_model import VesselDynamics
 
 log = get_logger(__name__)
 
@@ -74,18 +76,19 @@ class SimulationModbusServer:
         self.port = port
         self.host = host
         self.is_running = False
-        
-        # 仿真状态
+
         self._state_lock = threading.Lock()
         self.current_state = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
         self.motor_torques = np.zeros(4)
         self.sensor_data = {}
-        
-        # 仿真引擎线程
+
         self.simulation_thread = None
-        # Modbus服务器线程
         self.modbus_server_thread = None
-        
+
+        self.rope_model = RopeModel(config.vessel_params, dt=config.dt)
+        self.vessel_dynamics = VesselDynamics(config.vessel_params, rope_model=self.rope_model)
+        self.last_tensions = None
+
         log.success(f"仿真Modbus服务器初始化完成 (端口: {port})")
     
     def start(self) -> None:
@@ -320,38 +323,43 @@ class SimulationModbusServer:
             return self.motor_torques.copy()
     
     def _update_dynamics(self):
-        """更新物理动力学（简化模型）"""
-        # 简化的动力学：位置 += 速度 * dt
-        x, y, theta, vx, vy, omega = self.current_state
-        
-        # 简单的积分
-        x += vx * self.config.dt
-        y += vy * self.config.dt
-        theta += omega * self.config.dt
-        
-        self.current_state = np.array([x, y, theta, vx, vy, omega])
+        """更新物理动力学"""
+        torques = self.motor_torques.copy()
+
+        rope_tensions = self.rope_model.compute_tensions_from_torques(
+            torques, self.current_state, self.last_tensions
+        )
+        self.last_tensions = rope_tensions.copy()
+
+        disturbances = np.zeros(3)
+        control_input = np.zeros(3)
+
+        self.current_state = self.vessel_dynamics.integrate_step(
+            self.current_state, rope_tensions, disturbances, control_input,
+            self.config.dt, 'rk4'
+        )
+
+        log.debug(f"Dynamics updated: state={self.current_state[:3]}, tensions={rope_tensions}")
     
     def _generate_sensor_data(self):
         """生成传感器数据"""
         x, y, theta, vx, vy, omega = self.current_state
         noise_std = self.config.sensor_noise_std
-        
-        # GPS数据（带噪声）
+
         self.sensor_data['gps_x'] = x + np.random.normal(0, noise_std['gps'])
         self.sensor_data['gps_y'] = y + np.random.normal(0, noise_std['gps'])
         self.sensor_data['gps_theta'] = theta + np.random.normal(0, np.deg2rad(0.1))
-        
-        # IMU数据（带噪声）
+
         self.sensor_data['imu_accel_x'] = vx * omega + np.random.normal(0, noise_std['imu_accel'])
         self.sensor_data['imu_accel_y'] = -vy * omega + np.random.normal(0, noise_std['imu_accel'])
         self.sensor_data['imu_omega'] = omega + np.random.normal(0, noise_std['imu_omega'])
-        
-        # 角度传感器数据（模拟）
-        self.sensor_data['angles'] = np.random.normal(0, noise_std['angle'], 8)
-        
-        # 编码器数据（模拟）
-        self.sensor_data['rope_lengths'] = np.array([100.0, 100.0, 100.0, 100.0]) + \
-            np.random.normal(0, noise_std['encoder'], 4)
+
+        h_angles, v_angles = self.rope_model.calculate_rope_angles(self.current_state)
+        raw_angles = np.concatenate([h_angles, v_angles])
+        self.sensor_data['angles'] = raw_angles + np.random.normal(0, noise_std['angle'], 8)
+
+        rope_lengths = self.rope_model.calculate_rope_lengths(self.current_state)
+        self.sensor_data['rope_lengths'] = rope_lengths + np.random.normal(0, noise_std['encoder'], 4)
     
     def _encode_float32_array(self, values) -> list:
         """编码float32为16位寄存器值列表"""

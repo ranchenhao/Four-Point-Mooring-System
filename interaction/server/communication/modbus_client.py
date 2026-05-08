@@ -248,7 +248,8 @@ class ModbusClient:
             )
             
             if not response.isError():
-                log.debug(f"写入电机扭矩: {torques}")
+                # log.debug(f"写入电机扭矩: {torques}")
+                log.debug(f"写入电机扭矩: {[round(x, 3) for x in torques.tolist()]}")
                 return True
             else:
                 self.last_error = response

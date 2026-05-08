@@ -9,56 +9,70 @@
 
 import numpy as np
 from typing import Tuple, List
-from config.params import vessel_params, rope_params, simulation_params
-from dynamics.rope_model import RopeModel
-from environment.disturbance import EnvironmentDisturbance
-from utils.rotation import rotation_matrix_2d
+from config.vessel_params import vessel_params
+from .rope_model import RopeModel
 from common.logger import get_logger
+
+try:
+    from simulation.environment.disturbance import EnvironmentDisturbance
+    HAS_DISTURBANCE = True
+except ImportError:
+    HAS_DISTURBANCE = False
 
 log = get_logger(__name__)
 
+
 class VesselDynamics:
     """船体动力学模型类"""
-    
-    def __init__(self):
-        """初始化船体动力学模型"""
-        # 物理参数
-        self.M11 = vessel_params.M11
-        self.M22 = vessel_params.M22
-        self.M33 = vessel_params.M33
-        self.M12 = vessel_params.M12
-        self.M21 = vessel_params.M21
-        
-        # 阻尼参数
-        self.cx = vessel_params.linear_damping_x
-        self.cy = vessel_params.linear_damping_y
-        self.cx2 = vessel_params.quadratic_damping_x
-        self.cy2 = vessel_params.quadratic_damping_y
-        self.c_theta = vessel_params.linear_damping_theta
-        self.cx1 = vessel_params.directional_damping_x
-        self.cy1 = vessel_params.directional_damping_y
-        
-        # 船体角位置
-        self.corners = vessel_params.corners
-        
-        # 质量矩阵
+
+    def __init__(self, vessel_params_obj=None, rope_model=None):
+        """初始化船体动力学模型
+
+        参数:
+            vessel_params_obj: 船体参数对象
+            rope_model: 外部传入的绳索模型（可选），如果不传则内部创建
+        """
+        vp = vessel_params_obj if vessel_params_obj is not None else vessel_params
+
+        self.M11 = vp.M11
+        self.M22 = vp.M22
+        self.M33 = vp.M33
+        self.M12 = vp.M12
+        self.M21 = vp.M21
+
+        self.cx = vp.linear_damping_x
+        self.cy = vp.linear_damping_y
+        self.cx2 = vp.quadratic_damping_x
+        self.cy2 = vp.quadratic_damping_y
+        self.c_theta = vp.linear_damping_theta
+        self.cx1 = vp.directional_damping_x
+        self.cy1 = vp.directional_damping_y
+
+        self.corners = vp.corners.copy()
+        self.mass = vp.mass
+
         self.M = np.array([
             [self.M11, self.M12, 0],
             [self.M21, self.M22, 0],
             [0, 0, self.M33]
         ])
-        
-        # 质量矩阵的逆
+
         try:
             self.M_inv = np.linalg.inv(self.M)
         except np.linalg.LinAlgError:
             log.warning("质量矩阵奇异，使用伪逆")
             self.M_inv = np.linalg.pinv(self.M)
-        
-        # 初始化绳索模型和环境扰动
-        self.rope_model = RopeModel()
-        self.env_disturbance = EnvironmentDisturbance()
-        
+
+        if rope_model is not None:
+            self.rope_model = rope_model
+        else:
+            self.rope_model = RopeModel(vp)
+
+        if HAS_DISTURBANCE:
+            self.env_disturbance = EnvironmentDisturbance()
+        else:
+            self.env_disturbance = None
+
         log.success("船体动力学模型初始化完成")
         log.debug(f"质量矩阵:\n{self.M}")
     
@@ -280,7 +294,7 @@ class VesselDynamics:
         kinetic_energy = 0.5 * (self.M11 * vx**2 + self.M22 * vy**2 + self.M33 * omega**2)
         
         # 势能（假设水面为势能零点，船体在水面上）
-        potential_energy = vessel_params.mass * 9.81 * 0.0  # 简化，不考虑高度变化
+        potential_energy = self.mass * 9.81 * 0.0
         
         return {
             'kinetic': kinetic_energy,

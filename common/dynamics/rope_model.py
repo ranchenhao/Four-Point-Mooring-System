@@ -4,60 +4,46 @@
 """
 
 import numpy as np
-from typing import Tuple, List, Dict
-from ..utils.rotation import rotation_matrix_2d
+from typing import Tuple, List, Dict, Optional
+from common.utils.rotation import rotation_matrix_2d
 from common.logger import get_logger
+
+try:
+    from config.vessel_params import vessel_params
+except ImportError:
+    vessel_params = None
 
 log = get_logger(__name__)
 
+
 class RopeModel:
     """绳索张力模型类"""
-    
-    def __init__(self, params: Dict = None):
+
+    def __init__(self, vessel_params_obj=None, dt: float = 0.1):
         """
         初始化绳索模型
-        
+
         参数:
-            params: 绳索参数字典
+            vessel_params_obj: 船体参数对象，如果为None则使用全局vessel_params
+            dt: 仿真时间步长
         """
-        # 默认参数
-        default_params = {
-            'anchor_depth': 10.0,
-            'anchor_offset': 150.0,
-            'rope_stiffness': 1e6,
-            'rope_damping': 1e4,
-            'max_tension': 50000.0,
-            'min_tension': 0.0,
-            'corners': np.array([
-                [-12.5, -5.0],
-                [12.5, -5.0],
-                [-12.5, 5.0],
-                [12.5, 5.0]
-            ])
-        }
-        
-        if params is not None:
-            default_params.update(params)
-        
-        # 绳索参数
-        anchor_depth = default_params['anchor_depth']
-        anchor_offset = default_params['anchor_offset']
-        
-        self.anchor_positions = np.array([
-            [-anchor_offset, -anchor_offset, -anchor_depth],
-            [anchor_offset, -anchor_offset, -anchor_depth],
-            [-anchor_offset, anchor_offset, -anchor_depth],
-            [anchor_offset, anchor_offset, -anchor_depth]
-        ])
-        self.rope_stiffness = default_params['rope_stiffness']
-        self.rope_damping = default_params['rope_damping']
-        self.max_tension = default_params['max_tension']
-        self.min_tension = default_params['min_tension']
-        self.corners = default_params['corners']
-        
-        # 计算初始绳长
+        vp = vessel_params_obj if vessel_params_obj is not None else vessel_params
+
+        if vp is None:
+            raise ValueError("vessel_params is required. Please import from config.vessel_params")
+
+        self.anchor_positions = vp.anchor_positions_3d.copy()
+        self.rope_stiffness = vp.rope_stiffness
+        self.rope_damping = vp.rope_damping
+        self.max_tension = vp.tension_max
+        self.min_tension = vp.tension_min
+        self.corners = vp.corners.copy()
+        self.winch_drum_radius = vp.winch_drum_radius
+
+        self.dt = dt
+
         self.initial_lengths = self._calculate_initial_lengths()
-        
+
         log.success("绳索张力模型初始化完成")
         log.debug(f"最大张力: {self.max_tension}N")
         log.debug(f"锚点位置:\n{self.anchor_positions}")
@@ -263,34 +249,74 @@ class RopeModel:
             total_moment += moment
         
         return total_force, total_moment
+
+    def compute_tensions_from_torques(
+        self,
+        torques: np.ndarray,
+        state: np.ndarray,
+        last_tensions: Optional[np.ndarray] = None
+    ) -> np.ndarray:
+        """
+        根据电机扭矩计算实际绳索张力
+
+        模型：
+        - 扭矩控制绞车收绳：扭矩 > 0 表示收绳，增加张力
+        - 扭矩 = 0 时：可能放绳（受重力、船体运动影响）
+        - 考虑绳索弹性和阻尼
+
+        参数:
+            torques: 电机扭矩数组 (4,) - 单位 Nm
+            state: 船体状态 [x, y, theta, vx, vy, omega]
+            last_tensions: 上一时刻绳索张力数组 (4,)
+
+        返回:
+            实际绳索张力数组 (4,)
+        """
+        current_lengths = self.calculate_rope_lengths(state)
+
+        rope_length_changes = np.zeros(4)
+        for i in range(4):
+            if torques[i] > 0:
+                rope_length_changes[i] = -self.winch_drum_radius * torques[i] / self.rope_stiffness
+
+        if last_tensions is not None:
+            tensions = last_tensions.copy()
+            for i in range(4):
+                elastic_change = self.rope_stiffness * (current_lengths[i] - self.initial_lengths[i])
+                damping_change = self.rope_damping * rope_length_changes[i] / self.dt if self.dt > 0 else 0
+                tensions[i] = last_tensions[i] + elastic_change - damping_change
+        else:
+            tensions = np.zeros(4)
+            for i in range(4):
+                elastic_force = self.rope_stiffness * (current_lengths[i] - self.initial_lengths[i])
+                tensions[i] = elastic_force
+
+        tensions = np.clip(tensions, self.min_tension, self.max_tension)
+
+        return tensions
     
     def _get_connection_points(self, state: np.ndarray) -> np.ndarray:
         """
         获取绳索连接点位置（内部函数）
-        
+
         参数:
             state: 状态向量
-            
+
         返回:
-            连接点位置数组 (4, 2)
+            连接点位置数组 (4, 3)
         """
         x, y, theta, vx, vy, omega = state
-        
-        # 旋转矩阵
+
         R = rotation_matrix_2d(theta)
-        
-        # 计算连接点位置
-        connection_points = np.zeros((4, 2))
+
+        connection_points = np.zeros((4, 3))
         for i, corner in enumerate(self.corners):
-            # 船体坐标系中的位置
             local_pos = corner
-            
-            # 旋转到世界坐标系
+
             world_pos = R @ local_pos
-            
-            # 平移到绝对位置
-            connection_points[i] = [x + world_pos[0], y + world_pos[1]]
-        
+
+            connection_points[i] = [x + world_pos[0], y + world_pos[1], 0.0]
+
         return connection_points
     
     def check_tension_constraints(self, tensions: np.ndarray) -> bool:

@@ -5,32 +5,31 @@
 
 import numpy as np
 from typing import Tuple
-from config.params import vessel_params, simulation_params
 from common.logger import get_logger
 
 log = get_logger(__name__)
 
+
 class EnvironmentDisturbance:
     """环境扰动模拟类"""
-    
+
     def __init__(self):
         """初始化环境扰动"""
-        self.dt = simulation_params.dt
-        
-        # 风力参数
-        self.wind_force_std = simulation_params.wind_force_std
-        self.wind_direction_std = np.deg2rad(10.0)  # 风向标准差
-        self.wind_time_constant = 10.0  # 风力时间常数 [s]
-        
-        # 波浪力参数
-        self.wave_force_std = simulation_params.wave_force_std
-        self.wave_frequency = 0.3  # 波浪频率 [Hz]
+        from config.vessel_params import vessel_params
+        self.vessel_params = vessel_params
+        self.dt = 0.1
+
+        self.wind_force_std = 100.0
+        self.wind_direction_std = np.deg2rad(10.0)
+        self.wind_time_constant = 10.0
+
+        self.wave_force_std = 50.0
+        self.wave_frequency = 0.3
         self.wave_phase = 0.0
-        
-        # 水流力参数
-        self.current_force_std = simulation_params.current_force_std
-        self.current_direction_std = np.deg2rad(5.0)  # 水流方向标准差
-        self.current_time_constant = 30.0  # 水流时间常数 [s]
+
+        self.current_force_std = 30.0
+        self.current_direction_std = np.deg2rad(5.0)
+        self.current_time_constant = 30.0
         
         # 初始化扰动状态
         self.wind_force = np.zeros(2)  # [Fx, Fy]

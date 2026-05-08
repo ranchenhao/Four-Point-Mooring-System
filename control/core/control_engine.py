@@ -11,7 +11,7 @@ from .force_allocator import WeightedForceAllocator
 from .path_tracker import PathTracker
 from ..estimation.eskf import ESKF
 from ..estimation.angle_filter import AngleFilterArray
-from ..dynamics.rope_model import RopeModel
+from common.dynamics.rope_model import RopeModel
 from common.data_structs import (
     SensorData, ControlTarget, ControlOutput, ControllerStatus, ControlMode
 )
@@ -43,10 +43,11 @@ class ControlEngine:
         self.eskf = ESKF()
         self.angle_filter = AngleFilterArray('ema')
         self.pid_controller = TripleDOFPIDController()
-        
-        rope_model = RopeModel()
+
+        from config.vessel_params import vessel_params
+        rope_model = RopeModel(vessel_params)
         self.force_allocator = WeightedForceAllocator(
-            'quadratic_programming', rope_model=rope_model
+            'quadratic_programming', vessel_params_obj=vessel_params, rope_model=rope_model
         )
         
         self.rope_model = rope_model
@@ -248,27 +249,30 @@ class ControlEngine:
         """力分配"""
         desired_force = control_output[:2]
         desired_moment = control_output[2]
-        
+
         rope_tensions, validation = self.force_allocator.allocate(
-            desired_force, desired_moment, self.last_tensions, rope_angles
+            desired_force, desired_moment, self.last_tensions,
+            rope_angles=rope_angles, direction_source='sensor_angle'
         )
         
         return rope_tensions, validation
     
     def _compute_motor_torques(self, rope_tensions: np.ndarray) -> np.ndarray:
         """计算电机扭矩"""
-        rope_radius = 0.5
+        from config.vessel_params import vessel_params
+
+        rope_radius = vessel_params.winch_drum_radius
         motor_time_constant = 0.1
         dt = 0.1
-        
+
         if self.last_tensions is not None:
             tension_change = (rope_tensions - self.last_tensions) / dt
         else:
             tension_change = np.zeros(4)
-        
+
         motor_torques = rope_radius * rope_tensions + motor_time_constant * tension_change
-        motor_torques = np.clip(motor_torques, -1000.0, 1000.0)
-        
+        motor_torques = np.clip(motor_torques, 0.0, 1000.0)
+
         return motor_torques
     
     def get_controller_status(self) -> ControllerStatus:
