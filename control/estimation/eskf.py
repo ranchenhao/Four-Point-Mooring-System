@@ -5,72 +5,53 @@
 
 import numpy as np
 from typing import Tuple, Dict
+from config import sensor_params
+from config import vessel_params
 from ..utils.rotation import rotation_matrix_2d, wrap_angle
 from common.logger import get_logger
 
 log = get_logger(__name__)
 
+
 class ESKF:
     """误差状态卡尔曼滤波器类"""
-    
+
     def __init__(self, params: Dict = None):
         """
         初始化ESKF
-        
+
         参数:
-            params: 滤波器参数字典
+            params: 滤波器参数字典（可选），优先级高于默认配置
         """
-        # 状态向量维度
-        self.nx = 6  # 状态维度 [x, y, theta, vx, vy, omega]
-        self.nerr = 7  # 误差状态维度 [δx, δy, δθ, δvx, δvy, δωθ, δb_g]
-        self.nz = 3   # 观测维度 [x, y, theta]
-        
-        # 默认UKF参数
-        default_params = {
-            'alpha': 1e-3,
-            'beta': 2.0,
-            'kappa': 0.0,
-            'P0': np.diag([
-                1.0, 1.0, np.deg2rad(1.0),
-                0.5, 0.5, np.deg2rad(0.5), np.deg2rad(0.01)
-            ]),
-            'Q': np.diag([
-                0.01, 0.01, np.deg2rad(0.01),
-                0.1, 0.1, np.deg2rad(0.01), np.deg2rad(0.001)
-            ]),
-            'R_gps': np.diag([
-                0.5**2, 0.5**2, np.deg2rad(0.1)**2
-            ]),
-            'M11': 11000.0,
-            'M22': 11500.0,
-            'M33': 520833.33
-        }
-        
+        self.nx = 6
+        self.nerr = 7
+        self.nz = 3
+
+        self.P0 = sensor_params.eskf_P0
+        self.Q = sensor_params.eskf_Q.copy()
+        self.R_gps = sensor_params.eskf_R_gps.copy()
+
         if params is not None:
-            default_params.update(params)
-        
-        # UKF参数
-        self.alpha = default_params['alpha']
-        self.beta = default_params['beta']
-        self.kappa = default_params['kappa']
-        
-        # 初始状态
-        self.x_est = np.zeros(self.nx)  # 估计状态
-        self.P = default_params['P0'].copy()   # 误差协方差
-        self.x_err = np.zeros(self.nerr)  # 误差状态
-        self.b_g = 0.0  # 陀螺零偏估计
-        
-        # 过程噪声
-        self.Q = default_params['Q'].copy()
-        
-        # 观测噪声
-        self.R_gps = default_params['R_gps'].copy()
-        
-        # 质量（用于动力学计算）
-        self.M11 = default_params['M11']
-        self.M22 = default_params['M22']
-        self.M33 = default_params['M33']
-        
+            if 'P0' in params:
+                self.P0 = params['P0']
+            if 'Q' in params:
+                self.Q = params['Q']
+            if 'R_gps' in params:
+                self.R_gps = params['R_gps']
+
+        self.alpha = sensor_params.ukf_alpha
+        self.beta = sensor_params.ukf_beta
+        self.kappa = sensor_params.ukf_kappa
+
+        self.x_est = np.zeros(self.nx)
+        self.P = self.P0.copy()
+        self.x_err = np.zeros(self.nerr)
+        self.b_g = 0.0
+
+        self.M11 = vessel_params.M11
+        self.M22 = vessel_params.M22
+        self.M33 = vessel_params.M33
+
         log.success("ESKF初始化完成")
         log.debug(f"状态维度: {self.nx}")
         log.debug(f"误差状态维度: {self.nerr}")
@@ -79,24 +60,21 @@ class ESKF:
     def initialize(self, initial_state: np.ndarray, params: Dict = None):
         """
         初始化滤波器
-        
+
         参数:
             initial_state: 初始状态向量
             params: 可选的滤波器参数
         """
         self.x_est = initial_state.copy()
-        
+
         if params is not None and 'P0' in params:
             self.P = params['P0'].copy()
         else:
-            self.P = np.diag([
-                1.0, 1.0, np.deg2rad(1.0),
-                0.5, 0.5, np.deg2rad(0.5), np.deg2rad(0.01)
-            ])
-        
+            self.P = self.P0.copy()
+
         self.x_err = np.zeros(self.nerr)
         self.b_g = 0.0
-        
+
         log.info(f"ESKF初始化，初始状态: {initial_state}")
     
     def predict(self, imu_measurement: np.ndarray, dt: float):

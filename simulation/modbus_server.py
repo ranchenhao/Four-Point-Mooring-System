@@ -339,7 +339,7 @@ class SimulationModbusServer:
             self.config.dt, 'rk4'
         )
 
-        log.debug(f"Dynamics updated: state={self.current_state[:3]}, tensions={rope_tensions}")
+        # log.debug(f"Dynamics updated: state={self.current_state[:3]}, tensions={rope_tensions}")
     
     def _generate_sensor_data(self):
         """生成传感器数据"""

@@ -10,49 +10,55 @@ from common.logger import get_logger
 
 log = get_logger(__name__)
 
+
 class AngleFilter:
     """角度滤波器基类"""
-    
-    def __init__(self, std: float = sensor_params.angle_std):
+
+    def __init__(self, std: float = None):
         """
         初始化角度滤波器
-        
+
         参数:
-            std: 角度噪声标准差 [rad]
+            std: 角度噪声标准差 [rad]，默认从sensor_params获取
         """
+        if std is None:
+            std = sensor_params.angle_std
         self.std = std
         self.filtered_angle = 0.0
         self.initialized = False
-    
+
     def update(self, angle: float) -> float:
         """
         更新滤波器
-        
+
         参数:
             angle: 新的角度测量 [rad]
-            
+
         返回:
             滤波后的角度 [rad]
         """
         raise NotImplementedError
-    
+
     def reset(self):
         """重置滤波器"""
         self.initialized = False
         self.filtered_angle = 0.0
 
+
 class EMAFilter(AngleFilter):
     """指数移动平均滤波器"""
-    
-    def __init__(self, std: float = sensor_params.angle_std, alpha: float = 0.3):
+
+    def __init__(self, std: float = None, alpha: float = None):
         """
         初始化EMA滤波器
-        
+
         参数:
             std: 角度噪声标准差 [rad]
-            alpha: 平滑因子 (0 < alpha < 1)
+            alpha: 平滑因子 (0 < alpha < 1)，默认从sensor_params获取
         """
         super().__init__(std)
+        if alpha is None:
+            alpha = sensor_params.ema_alpha
         self.alpha = alpha
         self.prev_angle = 0.0
     
@@ -93,21 +99,21 @@ class EMAFilter(AngleFilter):
 
 class KalmanFilter(AngleFilter):
     """角度卡尔曼滤波器"""
-    
-    def __init__(self, std: float = sensor_params.angle_std):
+
+    def __init__(self, std: float = None):
         """
         初始化角度卡尔曼滤波器
-        
+
         参数:
-            std: 角度噪声标准差 [rad]
+            std: 角度噪声标准差 [rad]，默认从sensor_params获取
         """
         super().__init__(std)
-        
-        # 卡尔曼滤波器参数
-        self.Q = std * std * 0.1  # 过程噪声
-        self.R = std * std       # 观测噪声
-        self.P = 1.0             # 初始协方差
-        self.K = 0.0             # 卡尔曼增益
+
+        process_factor = sensor_params.kalman_process_factor
+        self.Q = self.std * self.std * process_factor
+        self.R = self.std * self.std
+        self.P = sensor_params.kalman_initial_cov
+        self.K = 0.0
     
     def update(self, angle: float) -> float:
         """
@@ -144,28 +150,25 @@ class KalmanFilter(AngleFilter):
 
 class UKFFilter(AngleFilter):
     """无迹卡尔曼滤波器（角度专用）"""
-    
-    def __init__(self, std: float = sensor_params.angle_std):
+
+    def __init__(self, std: float = None):
         """
         初始化UKF滤波器
-        
+
         参数:
-            std: 角度噪声标准差 [rad]
+            std: 角度噪声标准差 [rad]，默认从sensor_params获取
         """
         super().__init__(std)
-        
-        # UKF参数
-        self.alpha = 1e-3
-        self.beta = 2.0
-        self.kappa = 0.0
-        
-        # 初始状态
-        self.x = np.array([0.0])  # 状态 [angle]
-        self.P = np.array([[1.0]])  # 协方差
-        
-        # 噪声参数
-        self.Q = np.array([[std * std * 0.1]])  # 过程噪声
-        self.R = np.array([[std * std]])       # 观测噪声
+
+        self.alpha = sensor_params.ukf_alpha
+        self.beta = sensor_params.ukf_beta
+        self.kappa = sensor_params.ukf_kappa
+
+        self.x = np.array([0.0])
+        self.P = np.array([[sensor_params.kalman_initial_cov]])
+
+        self.Q = np.array([[self.std * self.std * sensor_params.kalman_process_factor]])
+        self.R = np.array([[self.std * self.std]])
     
     def update(self, angle: float) -> float:
         """

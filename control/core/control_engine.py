@@ -271,7 +271,7 @@ class ControlEngine:
             tension_change = np.zeros(4)
 
         motor_torques = rope_radius * rope_tensions + motor_time_constant * tension_change
-        motor_torques = np.clip(motor_torques, 0.0, 1000.0)
+        motor_torques = np.clip(motor_torques, vessel_params.motor_torque_min, vessel_params.motor_torque_max)
 
         return motor_torques
     

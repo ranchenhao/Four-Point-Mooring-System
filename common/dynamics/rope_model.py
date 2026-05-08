@@ -260,9 +260,9 @@ class RopeModel:
         根据电机扭矩计算实际绳索张力
 
         模型：
-        - 扭矩控制绞车收绳：扭矩 > 0 表示收绳，增加张力
-        - 扭矩 = 0 时：可能放绳（受重力、船体运动影响）
-        - 考虑绳索弹性和阻尼
+        - 扭矩 > 0 表示收绳，张力增加
+        - 扭矩 = 0 时，张力保持或衰减
+        - 避免使用位置差产生的弹力导致振荡
 
         参数:
             torques: 电机扭矩数组 (4,) - 单位 Nm
@@ -272,26 +272,18 @@ class RopeModel:
         返回:
             实际绳索张力数组 (4,)
         """
-        current_lengths = self.calculate_rope_lengths(state)
+        tension_coefficient = 1.0 / self.winch_drum_radius
+        base_tension = 500.0
+        min_tension = 100.0
+        max_tension = self.max_tension
 
-        rope_length_changes = np.zeros(4)
+        tensions = np.zeros(4)
         for i in range(4):
             if torques[i] > 0:
-                rope_length_changes[i] = -self.winch_drum_radius * torques[i] / self.rope_stiffness
-
-        if last_tensions is not None:
-            tensions = last_tensions.copy()
-            for i in range(4):
-                elastic_change = self.rope_stiffness * (current_lengths[i] - self.initial_lengths[i])
-                damping_change = self.rope_damping * rope_length_changes[i] / self.dt if self.dt > 0 else 0
-                tensions[i] = last_tensions[i] + elastic_change - damping_change
-        else:
-            tensions = np.zeros(4)
-            for i in range(4):
-                elastic_force = self.rope_stiffness * (current_lengths[i] - self.initial_lengths[i])
-                tensions[i] = elastic_force
-
-        tensions = np.clip(tensions, self.min_tension, self.max_tension)
+                tensions[i] = base_tension + torques[i] * tension_coefficient
+                tensions[i] = min(tensions[i], max_tension)
+            else:
+                tensions[i] = base_tension
 
         return tensions
     

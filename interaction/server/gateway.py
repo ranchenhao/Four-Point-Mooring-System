@@ -74,13 +74,8 @@ class InteractionGateway:
             raise RuntimeError("control_engine 必须在启动前初始化")
         
         self._gateway_active = True
-        self.is_running = False  # 默认停止，需要客户端显式启动
         
-        # 启动控制循环线程
-        self.control_thread = threading.Thread(target=self._control_loop, daemon=True)
-        self.control_thread.start()
-        
-        # 启动状态推送线程
+        # 只启动状态推送线程，控制线程在 handle_start 时启动
         self.state_pusher_thread = threading.Thread(target=self._state_pusher_loop, daemon=True)
         self.state_pusher_thread.start()
         
@@ -135,14 +130,25 @@ class InteractionGateway:
     
     def _handle_start(self, payload: Dict) -> Dict:
         """处理启动指令"""
+        # 先设置 is_running，再启动控制线程
         self.is_running = True
+        
+        # 启动控制线程（如果未运行）
+        if self.control_thread is None or not self.control_thread.is_alive():
+            self.control_thread = threading.Thread(target=self._control_loop, daemon=True)
+            self.control_thread.start()
+        
         return {'status': 'success', 'message': 'System started'}
     
     def _handle_stop(self, payload: Dict) -> Dict:
         """处理停止指令"""
         self.is_running = False
-        # TODO: 停止后应锁紧
         self._write_zero_torques()
+        
+        # 等待控制线程结束
+        if self.control_thread and self.control_thread.is_alive():
+            self.control_thread.join(timeout=2.0)
+        
         return {'status': 'success', 'message': 'System stopped'}
 
     def _write_zero_torques(self):
@@ -226,7 +232,7 @@ class InteractionGateway:
                     'min_velocity': 0.0
                 },
                 'motor': {
-                    'max_torque': {'min': 0, 'max': controller_params.motor_max_torque},
+                    'max_torque': {'min': 0, 'max': vessel_params.motor_torque_max},
                     'max_speed': {'min': 0, 'max': controller_params.motor_max_speed}
                 },
                 'pid': {
@@ -278,8 +284,8 @@ class InteractionGateway:
         while self._gateway_active:
             try:
                 if not self.is_running:
-                    time.sleep(dt)
-                    continue
+                    self._write_zero_torques()
+                    break
 
                 if not (self.modbus_client and self.modbus_client.is_connected):
                     time.sleep(dt)

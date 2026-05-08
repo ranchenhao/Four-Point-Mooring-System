@@ -62,15 +62,15 @@ class VesselParams:
     def _init_winch_params(self):
         """绞车参数"""
         self.winch_drum_radius = 0.5
-        self.motor_torque_max = 1000.0
+        self.motor_torque_max = 10000.0
         self.motor_torque_min = 0.0
 
     def _init_rope_params(self):
         """绳索参数"""
         self.rope_anchor_depth = 10.0
         self.rope_anchor_offset = 150.0
-        self.rope_stiffness = 1e6
-        self.rope_damping = 1e4
+        self.rope_stiffness = 5000   # 进一步减小刚度
+        self.rope_damping = 1e5
 
         self.tension_min = 0.0
         self.tension_max = 50000.0
@@ -84,13 +84,13 @@ class VesselParams:
 
     def _init_damping_params(self):
         """阻尼参数"""
-        self.linear_damping_x = 1000.0
-        self.linear_damping_y = 1000.0
-        self.quadratic_damping_x = 500.0
-        self.quadratic_damping_y = 500.0
-        self.linear_damping_theta = 5000.0
-        self.directional_damping_x = 200.0
-        self.directional_damping_y = 200.0
+        self.linear_damping_x = 10000.0   # 大幅增大
+        self.linear_damping_y = 10000.0   # 大幅增大
+        self.quadratic_damping_x = 2000.0  # 增大
+        self.quadratic_damping_y = 2000.0  # 增大
+        self.linear_damping_theta = 50000.0  # 大幅增大
+        self.directional_damping_x = 1000.0  # 增大
+        self.directional_damping_y = 1000.0  # 增大
 
     def _init_limits(self):
         """限制参数"""

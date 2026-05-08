@@ -11,7 +11,7 @@ class ControllerParams:
         self.pid_position = {
             'kp': 5000.0,
             'ki': 100.0,
-            'kd': 8000.0,
+            'kd': 5000.0,
             'output_limit': 30000.0,
             'integral_limit': 50000.0
         }
@@ -25,7 +25,6 @@ class ControllerParams:
         }
         
         self.motor_time_constant = 0.1
-        self.motor_max_torque = 1000.0
         self.motor_max_speed = 2.0
         
         self.allocation_method = 'weighted_pseudo_inverse'
