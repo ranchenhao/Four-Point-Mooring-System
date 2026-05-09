@@ -207,15 +207,7 @@ class PIDController:
 class PositionPIDController:
     """位置PID控制器类"""
     
-    def __init__(self, params: Dict = None):
-        """
-        初始化位置PID控制器
-        
-        参数:
-            params: 控制器参数
-        """
-        if params is None:
-            params = controller_params.pid_position
+    def __init__(self, params=controller_params.pid_position):
         self.pid_x = PIDController('X', params)
         self.pid_y = PIDController('Y', params)
         self.name = "PositionPID"
@@ -261,15 +253,7 @@ class PositionPIDController:
 class AttitudePIDController:
     """姿态PID控制器类"""
     
-    def __init__(self, params: Dict = None):
-        """
-        初始化姿态PID控制器
-        
-        参数:
-            params: 控制器参数
-        """
-        if params is None:
-            params = controller_params.pid_angle
+    def __init__(self, params=controller_params.pid_angle):
         self.pid_theta = PIDController('Theta', params)
         self.name = "AttitudePID"
     
@@ -311,16 +295,13 @@ class AttitudePIDController:
 class VelocityPIDController:
     """速度PID控制器类"""
     
-    def __init__(self, params: Dict = None):
+    def __init__(self, params=controller_params.pid_position):
         """
         初始化速度PID控制器
         
         参数:
             params: 控制器参数
         """
-        if params is None:
-            params = controller_params.pid_position
-        
         self.pid_vx = PIDController('Vx', params)
         self.pid_vy = PIDController('Vy', params)
         self.name = "VelocityPID"
@@ -364,16 +345,13 @@ class VelocityPIDController:
 class AngularVelocityPIDController:
     """角速度PID控制器类"""
     
-    def __init__(self, params: Dict = None):
+    def __init__(self, params=controller_params.pid_angle):
         """
         初始化角速度PID控制器
         
         参数:
             params: 控制器参数
         """
-        if params is None:
-            params = controller_params.pid_angle
-        
         self.pid_omega = PIDController('Omega', params)
         self.name = "AngularVelocityPID"
     
@@ -409,7 +387,7 @@ class AngularVelocityPIDController:
 class TripleDOFPIDController:
     """三自由度PID控制器"""
     
-    def __init__(self, position_params: Dict = None, attitude_params: Dict = None,
+    def __init__(self, position_params=controller_params.pid_position, attitude_params=controller_params.pid_angle,
                  control_mode: str = "velocity"):
         """
         初始化三自由度PID控制器
@@ -419,12 +397,6 @@ class TripleDOFPIDController:
             attitude_params: 姿态/角速度控制器参数
             control_mode: 控制模式 ("position" 或 "velocity")
         """
-        if position_params is None:
-            position_params = controller_params.pid_position
-        
-        if attitude_params is None:
-            attitude_params = controller_params.pid_angle
-        
         self.position_controller = PositionPIDController(position_params)
         self.attitude_controller = AttitudePIDController(attitude_params)
         self.velocity_controller = VelocityPIDController(position_params)

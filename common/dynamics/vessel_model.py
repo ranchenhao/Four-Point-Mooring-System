@@ -33,7 +33,7 @@ class VesselDynamics:
             vessel_params_obj: 船体参数对象
             rope_model: 外部传入的绳索模型（可选），如果不传则内部创建
         """
-        vp = vessel_params_obj if vessel_params_obj is not None else vessel_params
+        vp = vessel_params
 
         self.M11 = vp.M11
         self.M22 = vp.M22

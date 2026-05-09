@@ -14,19 +14,17 @@ log = get_logger(__name__)
 class ForceAllocator:
     """力分配器基类"""
 
-    def __init__(self, vessel_params_obj, method: str = 'pseudo_inverse',
+    def __init__(self, vessel_params_obj=vessel_params, method: str = 'pseudo_inverse',
                  rope_model=None, anchor_positions=None):
         """
         初始化力分配器
 
         参数:
-            vessel_params_obj: 船体参数对象（必需）
+            vessel_params_obj: 船体参数对象
             method: 分配方法 ('pseudo_inverse' 或 'quadratic_programming')
             rope_model: 绳索模型实例（可选，用于sensor_angle模式）
             anchor_positions: 锚点位置（用于anchor_point模式）
         """
-        if vessel_params_obj is None:
-            vessel_params_obj = vessel_params
 
         vp = vessel_params_obj
         self.rope_model = rope_model
@@ -291,18 +289,15 @@ class QuadraticProgrammingAllocator(PseudoInverseAllocator):
 class WeightedForceAllocator:
     """加权力分配器"""
 
-    def __init__(self, method: str = 'weighted_pseudo_inverse', vessel_params_obj=None, rope_model=None):
+    def __init__(self, method: str = 'weighted_pseudo_inverse', vessel_params_obj=vessel_params, rope_model=None):
         """
         初始化加权力分配器
 
         参数:
             method: 分配方法 ('weighted_pseudo_inverse' 或 'quadratic_programming')
-            vessel_params_obj: 船体参数对象（必需）
+            vessel_params_obj: 船体参数对象
             rope_model: 绳索模型实例（可选，用于sensor_angle模式）
         """
-        if vessel_params_obj is None:
-            raise ValueError("vessel_params_obj is required")
-
         self.method = method
         self.method_name = method
 

@@ -23,10 +23,7 @@ class RopeModel:
             vessel_params_obj: 船体参数对象，如果为None则使用全局vessel_params
             dt: 仿真时间步长
         """
-        vp = vessel_params_obj if vessel_params_obj is not None else vessel_params
-
-        if vp is None:
-            raise ValueError("vessel_params is required. Please import from config.vessel_params")
+        vp = vessel_params
 
         self.anchor_positions = vp.anchor_positions_3d.copy()
         self.rope_stiffness = vp.rope_stiffness

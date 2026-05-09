@@ -14,15 +14,13 @@ log = get_logger(__name__)
 class AngleFilter:
     """角度滤波器基类"""
 
-    def __init__(self, std: float = None):
+    def __init__(self, std=sensor_params.angle_std):
         """
         初始化角度滤波器
 
         参数:
-            std: 角度噪声标准差 [rad]，默认从sensor_params获取
+            std: 角度噪声标准差 [rad]
         """
-        if std is None:
-            std = sensor_params.angle_std
         self.std = std
         self.filtered_angle = 0.0
         self.initialized = False
@@ -48,17 +46,15 @@ class AngleFilter:
 class EMAFilter(AngleFilter):
     """指数移动平均滤波器"""
 
-    def __init__(self, std: float = None, alpha: float = None):
+    def __init__(self, std=sensor_params.angle_std, alpha=sensor_params.ema_alpha):
         """
         初始化EMA滤波器
 
         参数:
             std: 角度噪声标准差 [rad]
-            alpha: 平滑因子 (0 < alpha < 1)，默认从sensor_params获取
+            alpha: 平滑因子 (0 < alpha < 1)
         """
         super().__init__(std)
-        if alpha is None:
-            alpha = sensor_params.ema_alpha
         self.alpha = alpha
         self.prev_angle = 0.0
     
