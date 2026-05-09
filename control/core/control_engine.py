@@ -322,13 +322,6 @@ class ControlEngine:
             control_output_magnitude=control_output_magnitude
         )
     
-    def update_controller_params(self, params: Dict) -> None:
-        """在线更新控制器参数"""
-        if 'pid_x_kp' in params:
-            new_params = {'kp': params['pid_x_kp']}
-            self.pid_controller.position_controller.pid_x.adjust_gains(new_params)
-            self.pid_controller.position_controller.pid_y.adjust_gains(new_params)
-    
     def set_mode(self, mode: ControlMode) -> None:
         """设置控制模式"""
         if mode != self.current_mode:

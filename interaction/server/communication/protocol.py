@@ -15,12 +15,8 @@ class CommandType(Enum):
     START = "start"
     STOP = "stop"
     SET_MODE = "set_mode"
-    SET_TARGET_VELOCITY = "set_target_velocity"
     LOAD_PATH = "load_path"
     MANUAL_CONTROL = "manual_control"
-    UPDATE_PARAMS = "update_params"
-    GET_STATUS = "get_status"
-    GET_PARAMS = "get_params"
 
 
 class MessageType(Enum):
@@ -134,9 +130,12 @@ class SystemState:
     target_trajectory: Optional[List[List[float]]]  # 目标轨迹 [[x,y], ...]
     current_trajectory: Optional[List[List[float]]]  # 当前轨迹 [[x,y], ...]
     
+    # 配置信息
+    config: Optional[Dict] = None  # 系统配置信息
+    
     def to_dict(self) -> Dict:
         """转换为字典"""
-        return {
+        result = {
             'is_running': self.is_running,
             'current_mode': self.current_mode,
             'timestamp': self.timestamp,
@@ -146,6 +145,9 @@ class SystemState:
             'target_trajectory': self.target_trajectory,
             'current_trajectory': self.current_trajectory
         }
+        if self.config:
+            result['config'] = self.config
+        return result
 
 
 @dataclass

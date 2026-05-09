@@ -14,7 +14,6 @@ from .communication.websocket_server import WebSocketServerRunner
 from common.logger import get_logger
 from common.data_structs import ControlTarget, ControlMode, SensorData, PathWaypoint
 from config import vessel_params
-from config import controller_params
 
 log = get_logger(__name__)
 
@@ -52,7 +51,6 @@ class InteractionGateway:
         self.control_thread = None
         self.state_pusher_thread = None
 
-        self._target_velocity = 0.5
         self._current_control_target = None
         self._init_default_control_target()
 
@@ -64,8 +62,7 @@ class InteractionGateway:
             mode=ControlMode.MANUAL,
             manual_velocity_cmd=[0, 0],
             manual_heading_cmd=0.0,
-            path_waypoints=None,
-            target_velocity=self._target_velocity
+            path_waypoints=None
         )
     
     def start(self) -> None:
@@ -113,18 +110,10 @@ class InteractionGateway:
             return self._handle_stop(payload)
         elif command_type == CommandType.SET_MODE.value:
             return self._handle_set_mode(payload)
-        elif command_type == CommandType.SET_TARGET_VELOCITY.value:
-            return self._handle_set_target_velocity(payload)
         elif command_type == CommandType.LOAD_PATH.value:
             return self._handle_load_path(payload)
         elif command_type == CommandType.MANUAL_CONTROL.value:
             return self._handle_manual_control(payload)
-        elif command_type == CommandType.UPDATE_PARAMS.value:
-            return self._handle_update_params(payload)
-        elif command_type == CommandType.GET_PARAMS.value:
-            return self._handle_get_params(payload)
-        elif command_type == CommandType.GET_STATUS.value:
-            return self._handle_get_status(payload)
         else:
             return {'error': f'Unknown command: {command_type}'}
     
@@ -166,13 +155,6 @@ class InteractionGateway:
         self.control_engine.set_mode(control_mode)
         return {'status': 'success', 'mode': mode}
     
-    def _handle_set_target_velocity(self, payload: Dict) -> Dict:
-        """处理目标速度设置"""
-        velocity = payload.get('velocity', 0.5)
-        self._target_velocity = velocity
-        self._current_control_target.target_velocity = velocity
-        return {'status': 'success', 'velocity': velocity}
-    
     def _handle_load_path(self, payload: Dict) -> Dict:
         """处理路径加载"""
         waypoints = payload.get('waypoints', [])
@@ -183,7 +165,6 @@ class InteractionGateway:
         self._current_control_target = ControlTarget(
             mode=ControlMode.AUTO,
             path_waypoints=wp_objects,
-            target_velocity=self._target_velocity,
             manual_velocity_cmd=None,
             manual_heading_cmd=None
         )
@@ -210,71 +191,10 @@ class InteractionGateway:
             mode=ControlMode.MANUAL,
             manual_velocity_cmd=velocity_array,
             manual_heading_cmd=heading_value,
-            path_waypoints=None,
-            target_velocity=self._target_velocity
+            path_waypoints=None
         )
 
         return {'status': 'success'}
-    
-    def _handle_update_params(self, payload: Dict) -> Dict:
-        """处理参数更新"""
-        self.control_engine.update_controller_params(payload)
-        return {'status': 'success'}
-    
-    def _handle_get_params(self, payload: Dict) -> Dict:
-        """处理参数范围查询"""
-        return {
-            'status': 'success',
-            'data': {
-                'velocity': {
-                    'max_velocity': vessel_params.max_velocity,
-                    'max_angular_velocity': vessel_params.max_angular_velocity,
-                    'min_velocity': 0.0
-                },
-                'motor': {
-                    'max_torque': {'min': 0, 'max': vessel_params.motor_torque_max},
-                    'max_speed': {'min': 0, 'max': controller_params.motor_max_speed}
-                },
-                'pid': {
-                    'x': {
-                        'kp': {'min': 0, 'max': controller_params.pid_position['output_limit']},
-                        'ki': {'min': 0, 'max': controller_params.pid_position['output_limit']},
-                        'kd': {'min': 0, 'max': controller_params.pid_position['output_limit']}
-                    },
-                    'y': {
-                        'kp': {'min': 0, 'max': controller_params.pid_position['output_limit']},
-                        'ki': {'min': 0, 'max': controller_params.pid_position['output_limit']},
-                        'kd': {'min': 0, 'max': controller_params.pid_position['output_limit']}
-                    },
-                    'theta': {
-                        'kp': {'min': 0, 'max': controller_params.pid_angle['output_limit']},
-                        'ki': {'min': 0, 'max': controller_params.pid_angle['output_limit']},
-                        'kd': {'min': 0, 'max': controller_params.pid_angle['output_limit']}
-                    }
-                }
-            }
-        }
-    
-    def _handle_get_status(self, payload: Dict) -> Dict:
-        """处理状态查询"""
-        status = self.get_system_status()
-        return {'status': 'success', 'data': status}
-    
-    def get_system_status(self) -> Dict:
-        """获取系统状态"""
-        return {
-            'is_running': self.is_running,
-            'current_mode': self.current_mode
-        }
-    
-    def update_parameters(self, params: Dict) -> bool:
-        """在线更新参数"""
-        try:
-            self.control_engine.update_controller_params(params)
-            return True
-        except Exception as e:
-            log.error(f"参数更新失败: {e}")
-            return False
     
     def _control_loop(self):
         """控制循环（10Hz）"""
@@ -378,6 +298,9 @@ class InteractionGateway:
         target_trajectory = self._get_target_trajectory()
         current_trajectory = self._get_current_trajectory()
         
+        # 获取配置信息
+        config = self._get_config()
+        
         return SystemState(
             is_running=self.is_running,
             current_mode=self.current_mode,
@@ -386,8 +309,16 @@ class InteractionGateway:
             vessel_state=vessel_state,
             motor_state=motor_state,
             target_trajectory=target_trajectory,
-            current_trajectory=current_trajectory
+            current_trajectory=current_trajectory,
+            config=config
         )
+    
+    def _get_config(self) -> Dict:
+        """获取系统配置"""
+        return {
+            'max_velocity': float(vessel_params.max_velocity),
+            'max_angular_velocity': float(vessel_params.max_angular_velocity)
+        }
     
     def _get_anchor_points(self) -> list:
         """获取锚点位置"""

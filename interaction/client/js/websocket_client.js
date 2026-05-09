@@ -164,10 +164,6 @@ export class WebSocketClient {
         return this.sendCommand('set_mode', { mode: mode });
     }
     
-    setTargetVelocity(velocity) {
-        return this.sendCommand('set_target_velocity', { velocity: velocity });
-    }
-    
     loadPath(waypoints) {
         return this.sendCommand('load_path', { waypoints: waypoints });
     }
@@ -178,19 +174,7 @@ export class WebSocketClient {
             heading_cmd: headingCmd
         });
     }
-    
-    updateParams(params) {
-        return this.sendCommand('update_params', params);
-    }
 
-    getParams() {
-        return this.sendCommand('get_params', {});
-    }
-
-    getStatus() {
-        return this.sendCommand('get_status', {});
-    }
-    
     isConnected() {
         return this.ws && this.ws.readyState === WebSocket.OPEN;
     }

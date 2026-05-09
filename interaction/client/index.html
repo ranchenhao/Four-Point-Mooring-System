@@ -22,16 +22,6 @@
                 <button id="modeBtn" class="btn btn-secondary">切换到自动模式</button>
             </div>
             
-            <!-- 目标速度设置 -->
-            <div class="control-group">
-                <label>目标速度:</label>
-                <div class="input-group">
-                    <input type="number" id="targetVelocity" min="0" max="2" step="0.1" value="0.5">
-                    <button id="setVelocityBtn" class="btn btn-success">设置</button>
-                </div>
-                <div id="velocityError" class="error-message"></div>
-            </div>
-            
             <!-- 路径文件选择 -->
             <div class="control-group">
                 <label>路径文件:</label>
@@ -44,7 +34,7 @@
             
             <!-- 二轴摇杆 (XY方向) -->
             <div class="control-group">
-                <label>XY方向控制:</label>
+                <label>XY方向控制 (最大: <span id="maxVelocityDisplay">2.0</span> m/s):</label>
                 <div id="joystick2D" class="joystick-2d">
                     <div id="joystick2DHandle" class="joystick-handle"></div>
                 </div>
@@ -56,41 +46,13 @@
             
             <!-- 单轴摇杆 (旋转控制) -->
             <div class="control-group">
-                <label>旋转控制:</label>
+                <label>旋转控制 (最大: <span id="maxAngularVelocityDisplay">1.0</span> °/s):</label>
                 <div id="joystick1D" class="joystick-1d">
                     <div id="joystick1DHandle" class="joystick-handle"></div>
                 </div>
                 <div class="joystick-values">
                     Rot: <span id="joystick1DX">0.00</span>
                 </div>
-            </div>
-            
-            <!-- 参数更新 -->
-            <div class="control-group">
-                <label>参数更新:</label>
-                <select id="paramSelect" class="param-select">
-                    <option value="pid_x_kp">PID_X_KP</option>
-                    <option value="pid_x_ki">PID_X_KI</option>
-                    <option value="pid_x_kd">PID_X_KD</option>
-                    <option value="pid_y_kp">PID_Y_KP</option>
-                    <option value="pid_y_ki">PID_Y_KI</option>
-                    <option value="pid_y_kd">PID_Y_KD</option>
-                    <option value="pid_theta_kp">PID_THETA_KP</option>
-                    <option value="pid_theta_ki">PID_THETA_KI</option>
-                    <option value="pid_theta_kd">PID_THETA_KD</option>
-                    <option value="motor_max_torque">MOTOR_MAX_TORQUE</option>
-                    <option value="motor_max_speed">MOTOR_MAX_SPEED</option>
-                </select>
-                <div class="input-group">
-                    <input type="number" id="paramValue" step="0.01">
-                    <button id="updateParamBtn" class="btn btn-warning">更新</button>
-                </div>
-                <div id="paramError" class="error-message"></div>
-            </div>
-            
-            <!-- 获取系统状态 -->
-            <div class="control-group">
-                <button id="getStatusBtn" class="btn btn-secondary">获取系统状态</button>
             </div>
             
             <!-- 连接状态 -->
@@ -153,34 +115,34 @@
             <div class="data-section">
                 <h3>船舶状态</h3>
                 <div class="data-row">
-                    <span>位置 X:</span>
+                    <span>位置 X (m):</span>
                     <span id="vesselX">0.00</span>
                 </div>
                 <div class="data-row">
-                    <span>位置 Y:</span>
+                    <span>位置 Y (m):</span>
                     <span id="vesselY">0.00</span>
                 </div>
                 <div class="data-row">
-                    <span>航向角:</span>
+                    <span>航向角 (°):</span>
                     <span id="vesselTheta">0.00</span>
                 </div>
                 <div class="data-row">
-                    <span>速度 VX:</span>
+                    <span>速度 VX (m/s):</span>
                     <span id="vesselVX">0.00</span>
                 </div>
                 <div class="data-row">
-                    <span>速度 VY:</span>
+                    <span>速度 VY (m/s):</span>
                     <span id="vesselVY">0.00</span>
                 </div>
                 <div class="data-row">
-                    <span>角速度:</span>
+                    <span>角速度 (°/s):</span>
                     <span id="vesselOmega">0.00</span>
                 </div>
             </div>
             
             <!-- 锚点位置 -->
             <div class="data-section">
-                <h3>锚点位置</h3>
+                <h3>锚点位置 (m)</h3>
                 <div class="data-row">
                     <span>锚点1:</span>
                     <span id="anchor1">(-150.00, -150.00)</span>
@@ -203,26 +165,26 @@
             <div class="data-section">
                 <h3>电机状态</h3>
                 <div class="data-row">
-                    <span>电机1扭矩:</span>
+                    <span>电机1扭矩 (N·m):</span>
                     <span id="motor1Torque">0.00</span>
                 </div>
                 <div class="data-row">
-                    <span>电机2扭矩:</span>
+                    <span>电机2扭矩 (N·m):</span>
                     <span id="motor2Torque">0.00</span>
                 </div>
                 <div class="data-row">
-                    <span>电机3扭矩:</span>
+                    <span>电机3扭矩 (N·m):</span>
                     <span id="motor3Torque">0.00</span>
                 </div>
                 <div class="data-row">
-                    <span>电机4扭矩:</span>
+                    <span>电机4扭矩 (N·m):</span>
                     <span id="motor4Torque">0.00</span>
                 </div>
             </div>
             
             <!-- 缆绳张力 -->
             <div class="data-section">
-                <h3>缆绳张力</h3>
+                <h3>缆绳张力 (N)</h3>
                 <div class="data-row">
                     <span>缆绳1张力:</span>
                     <span id="rope1Tension">0.00</span>

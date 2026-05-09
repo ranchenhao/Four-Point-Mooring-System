@@ -87,10 +87,12 @@ export class UIUpdater {
         
         this.updateElement(this.elements.vesselX, vesselState.x, 2);
         this.updateElement(this.elements.vesselY, vesselState.y, 2);
-        this.updateElement(this.elements.vesselTheta, vesselState.theta, 2);
+        const thetaInDegrees = vesselState.theta * 180 / Math.PI;
+        this.updateElement(this.elements.vesselTheta, thetaInDegrees, 2);
         this.updateElement(this.elements.vesselVX, vesselState.vx, 2);
         this.updateElement(this.elements.vesselVY, vesselState.vy, 2);
-        this.updateElement(this.elements.vesselOmega, vesselState.omega, 2);
+        const omegaInDegPerSec = vesselState.omega * 180 / Math.PI;
+        this.updateElement(this.elements.vesselOmega, omegaInDegPerSec, 2);
     }
     
     /**

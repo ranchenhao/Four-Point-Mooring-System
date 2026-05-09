@@ -25,7 +25,7 @@ class ControllerParams:
         }
         
         self.motor_time_constant = 0.1
-        self.motor_max_speed = 2.0 #TODO: 应该是船体移动速度，需挪
+        # self.motor_max_speed = 2.0
         
         self.allocation_method = 'weighted_pseudo_inverse'
         self.allocation_weights = np.array([1.0, 1.0, 1.0, 1.0])

@@ -9,7 +9,6 @@ import { createPathParser, generateSamplePathFile } from './path_parser.js';
 import { createVesselVisualizer } from './visualization.js';
 import { createUIUpdater } from './ui_updater.js';
 import { createInputValidator } from './validation.js';
-import { createParameterManager } from './param_manager.js';
 
 class MarineControlApp {
     constructor() {
@@ -17,7 +16,6 @@ class MarineControlApp {
         this.visualizer = null;
         this.uiUpdater = null;
         this.validator = null;
-        this.paramManager = null;
         this.pathParser = null;
         
         this.joystick2D = null;
@@ -28,7 +26,6 @@ class MarineControlApp {
 
         this._maxVelocity = 2.0;
         this._maxAngularVelocity = 1.0;
-        this._paramsFetched = false;
 
         this.init();
     }
@@ -49,9 +46,6 @@ class MarineControlApp {
         
         this.uiUpdater = createUIUpdater();
         this.validator = createInputValidator();
-        this.paramManager = createParameterManager(this.validator);
-        this.paramManager.setParameterUpdateCallback((params) => this.handleParameterUpdate(params));
-        this.paramManager.init();
         this.pathParser = createPathParser();
         this.initJoysticks();
         this.bindEvents();
@@ -119,22 +113,10 @@ class MarineControlApp {
             modeBtn.addEventListener('click', () => this.toggleMode());
         }
         
-        // 目标速度设置
-        const setVelocityBtn = document.getElementById('setVelocityBtn');
-        if (setVelocityBtn) {
-            setVelocityBtn.addEventListener('click', () => this.setTargetVelocity());
-        }
-        
         // 路径文件加载
         const loadPathBtn = document.getElementById('loadPathBtn');
         if (loadPathBtn) {
             loadPathBtn.addEventListener('click', () => this.loadPathFile());
-        }
-        
-        // 获取系统状态
-        const getStatusBtn = document.getElementById('getStatusBtn');
-        if (getStatusBtn) {
-            getStatusBtn.addEventListener('click', () => this.getSystemStatus());
         }
     }
     
@@ -171,42 +153,9 @@ class MarineControlApp {
     registerConnectionHandlers() {
         this.wsClient.onConnection((isConnected) => {
             this.updateConnectionStatus(isConnected);
-            if (isConnected) {
-                this.fetchParamsConfig();
-            }
         });
     }
 
-    /**
-     * 获取参数配置
-     */
-    fetchParamsConfig() {
-        if (!this.wsClient || !this.wsClient.isConnected() || this._paramsFetched) return;
-
-        this._paramsFetched = true;
-        this.wsClient.getParams();
-        this.wsClient.onResponse((data) => {
-            if (data.data && data.data.data) {
-                this.validator.setConfigFromServer(data.data.data);
-                if (data.data.data.pid) {
-                    this.paramManager.setConfigFromServer(data.data.data.pid);
-                }
-                if (data.data.data.velocity) {
-                    this.updateJoystickLimits(data.data.data.velocity);
-                }
-            }
-        });
-    }
-
-    /**
-     * 更新摇杆限制
-     * @param {Object} velocityConfig - 速度配置
-     */
-    updateJoystickLimits(velocityConfig) {
-        this._maxVelocity = velocityConfig.max_velocity || 2.0;
-        this._maxAngularVelocity = velocityConfig.max_angular_velocity || 1.0;
-    }
-    
     /**
      * 处理状态更新
      * @param {Object} stateData - 状态数据
@@ -223,6 +172,22 @@ class MarineControlApp {
         // 更新系统状态
         this.isSystemRunning = stateData.is_running || false;
         this.currentMode = stateData.current_mode || 'MANUAL';
+        
+        // 更新配置
+        if (stateData.config) {
+            this._maxVelocity = stateData.config.max_velocity || 2.0;
+            this._maxAngularVelocity = stateData.config.max_angular_velocity || 1.0;
+            
+            const maxVelocityDisplay = document.getElementById('maxVelocityDisplay');
+            const maxAngularVelocityDisplay = document.getElementById('maxAngularVelocityDisplay');
+            if (maxVelocityDisplay) {
+                maxVelocityDisplay.textContent = this._maxVelocity.toFixed(1);
+            }
+            if (maxAngularVelocityDisplay) {
+                const maxAngVelDegPerSec = this._maxAngularVelocity * 180 / Math.PI;
+                maxAngularVelocityDisplay.textContent = maxAngVelDegPerSec.toFixed(1);
+            }
+        }
         
         // 更新按钮状态
         this.updateButtonStates();
@@ -298,23 +263,6 @@ class MarineControlApp {
     toggleMode() {
         const newMode = this.currentMode === 'MANUAL' ? 'AUTO' : 'MANUAL';
         this.wsClient.setMode(newMode);
-    }
-    
-    /**
-     * 设置目标速度
-     */
-    setTargetVelocity() {
-        const velocityInput = document.getElementById('targetVelocity');
-        const errorElement = document.getElementById('velocityError');
-        
-        const validatedValue = this.validator.validateVelocity(
-            velocityInput.value,
-            errorElement
-        );
-        
-        if (validatedValue !== null) {
-            this.wsClient.setTargetVelocity(validatedValue);
-        }
     }
     
     /**
@@ -400,21 +348,6 @@ class MarineControlApp {
      */
     sendManualCommand(velocityCmd = null, headingCmd = null) {
         this.wsClient.manualControl(velocityCmd, headingCmd);
-    }
-    
-    /**
-     * 处理参数更新
-     * @param {Object} params - 参数对象
-     */
-    handleParameterUpdate(params) {
-        this.wsClient.updateParams(params);
-    }
-    
-    /**
-     * 获取系统状态
-     */
-    getSystemStatus() {
-        this.wsClient.getStatus();
     }
     
     /**
