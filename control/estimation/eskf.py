@@ -7,7 +7,7 @@ import numpy as np
 from typing import Tuple, Dict
 from config import sensor_params
 from config import vessel_params
-from ..utils.rotation import rotation_matrix_2d, wrap_angle
+from common.utils.rotation import rotation_matrix_2d, wrap_angle
 from common.logger import get_logger
 
 log = get_logger(__name__)
