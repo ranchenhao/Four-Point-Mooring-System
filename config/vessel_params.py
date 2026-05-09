@@ -69,7 +69,7 @@ class VesselParams:
         """绳索参数"""
         self.rope_anchor_depth = 10.0
         self.rope_anchor_offset = 150.0
-        self.rope_stiffness = 5000   # 进一步减小刚度
+        self.rope_stiffness = 5e5
         self.rope_damping = 1e5
 
         self.tension_min = 0.0
@@ -84,18 +84,18 @@ class VesselParams:
 
     def _init_damping_params(self):
         """阻尼参数"""
-        self.linear_damping_x = 10000.0   # 大幅增大
-        self.linear_damping_y = 10000.0   # 大幅增大
-        self.quadratic_damping_x = 2000.0  # 增大
-        self.quadratic_damping_y = 2000.0  # 增大
-        self.linear_damping_theta = 50000.0  # 大幅增大
-        self.directional_damping_x = 1000.0  # 增大
-        self.directional_damping_y = 1000.0  # 增大
+        self.linear_damping_x = 1000.0
+        self.linear_damping_y = 1000.0
+        self.quadratic_damping_x = 200.0
+        self.quadratic_damping_y = 200.0
+        self.linear_damping_theta = 5000.0
+        self.directional_damping_x = 50.0
+        self.directional_damping_y = 50.0
 
     def _init_limits(self):
         """限制参数"""
         self.max_velocity = 2.0
-        self.max_angular_velocity = 1.0
+        self.max_angular_velocity = np.deg2rad(5)
 
 
 vessel_params = VesselParams()

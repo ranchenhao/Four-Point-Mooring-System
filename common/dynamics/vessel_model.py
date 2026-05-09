@@ -12,6 +12,7 @@ from typing import Tuple, List
 from config.vessel_params import vessel_params
 from .rope_model import RopeModel
 from common.logger import get_logger
+from common.utils.rotation import rotation_matrix_2d
 
 try:
     from simulation.environment.disturbance import EnvironmentDisturbance

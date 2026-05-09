@@ -4,6 +4,8 @@
 """
 
 import numpy as np
+import csv
+import os
 from typing import Dict, Optional
 from common.logger import get_logger
 from .pid_controller import TripleDOFPIDController
@@ -58,6 +60,9 @@ class ControlEngine:
         self.current_target = None
         self.last_tensions = None
         self.last_time = 0.0
+
+        self.csv_logger = None
+        self._init_csv_logger()
     
     def initialize(self, initial_state: np.ndarray) -> None:
         """
@@ -110,9 +115,31 @@ class ControlEngine:
         
         log.debug("Stage 2: 控制律计算 (PID)")
         target_vx, target_vy, target_omega = 0.0, 0.0, 0.0
-        
+
         if control_target.mode == ControlMode.AUTO:
             log.debug(f"Control target: mode=AUTO, target_velocity={control_target.target_velocity}")
+            #TODO: check this part
+            if control_target.target_velocity is not None:
+                if self.path_tracker is None:
+                    self.path_tracker = PathTracker(lookahead_distance=2.0)
+                if control_target.path_waypoints is not None:
+                    self.path_tracker.set_path(control_target.path_waypoints)
+                tracking = self.path_tracker.compute_target(estimated_state)
+                target_x = tracking['target_x']
+                target_y = tracking['target_y']
+                current_x = estimated_state[0]
+                current_y = estimated_state[1]
+                current_theta = estimated_state[2]
+                dx = target_x - current_x
+                dy = target_y - current_y
+                dist = np.sqrt(dx**2 + dy**2)
+                if dist > 1e-6:
+                    target_heading = np.arctan2(dy, dx)
+                    target_vx = control_target.target_velocity * np.cos(target_heading)
+                    target_vy = control_target.target_velocity * np.sin(target_heading)
+                    angle_diff = target_heading - current_theta
+                    angle_diff = np.arctan2(np.sin(angle_diff), np.cos(angle_diff))
+                    target_omega = angle_diff
         else:
             if control_target.manual_velocity_cmd is not None:
                 target_vx = control_target.manual_velocity_cmd[0]
@@ -145,7 +172,19 @@ class ControlEngine:
         
         error_covariance = self.eskf.get_state_covariance()[:6, :6]
         log.debug(f"Stage 5: 构建输出, cov diag=[{', '.join(f'{e:.3f}' for e in error_covariance.diagonal())}]")
-        
+
+        self._log_to_csv(
+            timestamp=current_time,
+            sensor_data=sensor_data,
+            estimated_state=estimated_state,
+            target_vx=target_vx,
+            target_vy=target_vy,
+            target_omega=target_omega,
+            control_output=control_output,
+            rope_tensions=rope_tensions,
+            motor_torques=motor_torques
+        )
+
         return ControlOutput(
             motor_torques=motor_torques,
             estimated_state=estimated_state,
@@ -262,15 +301,7 @@ class ControlEngine:
         from config.vessel_params import vessel_params
 
         rope_radius = vessel_params.winch_drum_radius
-        motor_time_constant = 0.1
-        dt = 0.1
-
-        if self.last_tensions is not None:
-            tension_change = (rope_tensions - self.last_tensions) / dt
-        else:
-            tension_change = np.zeros(4)
-
-        motor_torques = rope_radius * rope_tensions + motor_time_constant * tension_change
+        motor_torques = rope_radius * rope_tensions
         motor_torques = np.clip(motor_torques, vessel_params.motor_torque_min, vessel_params.motor_torque_max)
 
         return motor_torques
@@ -325,3 +356,78 @@ class ControlEngine:
         if self.path_tracker is not None:
             return self.path_tracker.is_path_complete()
         return False
+
+    def _init_csv_logger(self) -> None:
+        """初始化CSV日志记录器"""
+        csv_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 'data', 'control_log.csv')
+        os.makedirs(os.path.dirname(csv_path), exist_ok=True)
+
+        fieldnames = [
+            'timestamp',
+            'gps_x', 'gps_y', 'gps_theta',
+            'imu_accel_x', 'imu_accel_y', 'imu_omega',
+            'est_x', 'est_y', 'est_theta', 'est_vx', 'est_vy', 'est_omega',
+            'target_vx', 'target_vy', 'target_omega',
+            'angle_0', 'angle_1', 'angle_2', 'angle_3', 'angle_4', 'angle_5', 'angle_6', 'angle_7',
+            'Fx', 'Fy', 'M',
+            'tension_0', 'tension_1', 'tension_2', 'tension_3',
+            'torque_0', 'torque_1', 'torque_2', 'torque_3'
+        ]
+
+        self.csv_logger = open(csv_path, 'w', newline='')
+        self.csv_writer = csv.DictWriter(self.csv_logger, fieldnames=fieldnames)
+        self.csv_writer.writeheader()
+        self.csv_logger.flush()
+
+    def _log_to_csv(
+        self,
+        timestamp: float,
+        sensor_data: SensorData,
+        estimated_state: np.ndarray,
+        target_vx: float,
+        target_vy: float,
+        target_omega: float,
+        control_output: np.ndarray,
+        rope_tensions: np.ndarray,
+        motor_torques: np.ndarray
+    ) -> None:
+        """记录控制数据到CSV"""
+        row = {
+            'timestamp': timestamp,
+            'gps_x': sensor_data.gps_x,
+            'gps_y': sensor_data.gps_y,
+            'gps_theta': sensor_data.gps_theta,
+            'imu_accel_x': sensor_data.imu_accel_x,
+            'imu_accel_y': sensor_data.imu_accel_y,
+            'imu_omega': sensor_data.imu_omega,
+            'est_x': estimated_state[0],
+            'est_y': estimated_state[1],
+            'est_theta': estimated_state[2],
+            'est_vx': estimated_state[3],
+            'est_vy': estimated_state[4],
+            'est_omega': estimated_state[5],
+            'target_vx': target_vx,
+            'target_vy': target_vy,
+            'target_omega': target_omega,
+            'angle_0': sensor_data.angles[0] if len(sensor_data.angles) > 0 else 0.0,
+            'angle_1': sensor_data.angles[1] if len(sensor_data.angles) > 1 else 0.0,
+            'angle_2': sensor_data.angles[2] if len(sensor_data.angles) > 2 else 0.0,
+            'angle_3': sensor_data.angles[3] if len(sensor_data.angles) > 3 else 0.0,
+            'angle_4': sensor_data.angles[4] if len(sensor_data.angles) > 4 else 0.0,
+            'angle_5': sensor_data.angles[5] if len(sensor_data.angles) > 5 else 0.0,
+            'angle_6': sensor_data.angles[6] if len(sensor_data.angles) > 6 else 0.0,
+            'angle_7': sensor_data.angles[7] if len(sensor_data.angles) > 7 else 0.0,
+            'Fx': control_output[0],
+            'Fy': control_output[1],
+            'M': control_output[2],
+            'tension_0': rope_tensions[0] if len(rope_tensions) > 0 else 0.0,
+            'tension_1': rope_tensions[1] if len(rope_tensions) > 1 else 0.0,
+            'tension_2': rope_tensions[2] if len(rope_tensions) > 2 else 0.0,
+            'tension_3': rope_tensions[3] if len(rope_tensions) > 3 else 0.0,
+            'torque_0': motor_torques[0] if len(motor_torques) > 0 else 0.0,
+            'torque_1': motor_torques[1] if len(motor_torques) > 1 else 0.0,
+            'torque_2': motor_torques[2] if len(motor_torques) > 2 else 0.0,
+            'torque_3': motor_torques[3] if len(motor_torques) > 3 else 0.0,
+        }
+        self.csv_writer.writerow(row)
+        self.csv_logger.flush()

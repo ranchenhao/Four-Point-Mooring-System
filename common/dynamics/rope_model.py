@@ -7,11 +7,7 @@ import numpy as np
 from typing import Tuple, List, Dict, Optional
 from common.utils.rotation import rotation_matrix_2d
 from common.logger import get_logger
-
-try:
-    from config.vessel_params import vessel_params
-except ImportError:
-    vessel_params = None
+from config.vessel_params import vessel_params
 
 log = get_logger(__name__)
 
@@ -178,6 +174,7 @@ class RopeModel:
     def calculate_tensions(self, state: np.ndarray, control_tensions: np.ndarray) -> np.ndarray:
         """
         计算绳索张力
+        废代码，暂留
         
         参数:
             state: 状态向量
@@ -252,38 +249,26 @@ class RopeModel:
 
     def compute_tensions_from_torques(
         self,
-        torques: np.ndarray,
-        state: np.ndarray,
-        last_tensions: Optional[np.ndarray] = None
+        torques: np.ndarray
     ) -> np.ndarray:
         """
         根据电机扭矩计算实际绳索张力
 
-        模型：
-        - 扭矩 > 0 表示收绳，张力增加
-        - 扭矩 = 0 时，张力保持或衰减
-        - 避免使用位置差产生的弹力导致振荡
+        模型：扭矩直接通过绞盘半径转换为张力
+        Tension = Torque / radius
 
         参数:
             torques: 电机扭矩数组 (4,) - 单位 Nm
             state: 船体状态 [x, y, theta, vx, vy, omega]
-            last_tensions: 上一时刻绳索张力数组 (4,)
+            last_tensions: 保留参数兼容性（未使用）
 
         返回:
             实际绳索张力数组 (4,)
         """
-        tension_coefficient = 1.0 / self.winch_drum_radius
-        base_tension = 500.0
-        min_tension = 100.0
-        max_tension = self.max_tension
+        conversion_factor = 1.0 / self.winch_drum_radius
+        tensions = torques * conversion_factor
 
-        tensions = np.zeros(4)
-        for i in range(4):
-            if torques[i] > 0:
-                tensions[i] = base_tension + torques[i] * tension_coefficient
-                tensions[i] = min(tensions[i], max_tension)
-            else:
-                tensions[i] = base_tension
+        tensions = np.clip(tensions, self.min_tension, self.max_tension)
 
         return tensions
     

@@ -388,7 +388,7 @@ class MarineControlApp {
             return;
         }
 
-        const headingCmd = value * this._maxAngularVelocity;
+        const headingCmd = -value * this._maxAngularVelocity;
 
         this.sendManualCommand(null, headingCmd);
     }

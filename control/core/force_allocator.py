@@ -6,11 +6,7 @@
 import numpy as np
 from typing import Tuple, Dict, Optional
 from common.logger import get_logger
-
-try:
-    from config.vessel_params import vessel_params
-except ImportError:
-    vessel_params = None
+from config.vessel_params import vessel_params
 
 log = get_logger(__name__)
 
@@ -30,7 +26,7 @@ class ForceAllocator:
             anchor_positions: 锚点位置（用于anchor_point模式）
         """
         if vessel_params_obj is None:
-            raise ValueError("vessel_params_obj is required")
+            vessel_params_obj = vessel_params
 
         vp = vessel_params_obj
         self.rope_model = rope_model
@@ -121,8 +117,8 @@ class ForceAllocator:
     
     def _update_rope_directions_from_angles(self, rope_angles: np.ndarray):
         """从角度传感器数据更新绳索方向"""
-        horizontal_angles = rope_angles[::2]
-        vertical_angles = rope_angles[1::2]
+        horizontal_angles = rope_angles[:4]
+        vertical_angles = rope_angles[4:]
         
         self.rope_directions = np.zeros((4, 2))
         for i in range(4):
@@ -249,15 +245,17 @@ class QuadraticProgrammingAllocator(PseudoInverseAllocator):
 
             force_error = (fx - desired_force[0])**2 + (fy - desired_force[1])**2
             moment_error = (mz - desired_moment)**2
+            tension_reg = 0.001 * np.sum(tensions**2)
 
-            return force_error + self.moment_weight * moment_error
+            return force_error + self.moment_weight * moment_error + tension_reg
 
         bounds = [(self.tension_min, self.tension_max) for _ in range(4)]
 
         if current_tensions is not None:
             x0 = current_tensions
         else:
-            x0 = np.ones(4) * (self.tension_min + self.tension_max) / 2
+            desired_output = np.array([desired_force[0], desired_force[1], desired_moment])
+            x0 = self.pseudo_inverse @ desired_output
 
         result = opt.minimize(
             objective, x0, method='SLSQP',

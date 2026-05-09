@@ -16,7 +16,7 @@ class SensorParams:
 
     def _init_gps(self):
         """GPS参数"""
-        self.gps_std = 0.5
+        self.gps_std = 0.05
         self.gps_antenna_separation = 26.9
         self.gps_positions = np.array([
             [-self.gps_antenna_separation/2, 0],

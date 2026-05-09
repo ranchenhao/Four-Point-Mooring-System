@@ -87,7 +87,6 @@ class SimulationModbusServer:
 
         self.rope_model = RopeModel(config.vessel_params, dt=config.dt)
         self.vessel_dynamics = VesselDynamics(config.vessel_params, rope_model=self.rope_model)
-        self.last_tensions = None
 
         log.success(f"仿真Modbus服务器初始化完成 (端口: {port})")
     
@@ -326,10 +325,7 @@ class SimulationModbusServer:
         """更新物理动力学"""
         torques = self.motor_torques.copy()
 
-        rope_tensions = self.rope_model.compute_tensions_from_torques(
-            torques, self.current_state, self.last_tensions
-        )
-        self.last_tensions = rope_tensions.copy()
+        rope_tensions = self.rope_model.compute_tensions_from_torques(torques)
 
         disturbances = np.zeros(3)
         control_input = np.zeros(3)

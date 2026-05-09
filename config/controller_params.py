@@ -10,22 +10,22 @@ class ControllerParams:
     def __init__(self):
         self.pid_position = {
             'kp': 5000.0,
-            'ki': 100.0,
-            'kd': 5000.0,
+            'ki': 0.0,
+            'kd': 0.0,
             'output_limit': 30000.0,
             'integral_limit': 50000.0
         }
         
         self.pid_angle = {
-            'kp': 30000.0,
-            'ki': 500.0,
-            'kd': 50000.0,
+            'kp': 100000.0,
+            'ki': 0.0,
+            'kd': 0.0,
             'output_limit': 100000.0,
             'integral_limit': 200000.0
         }
         
         self.motor_time_constant = 0.1
-        self.motor_max_speed = 2.0
+        self.motor_max_speed = 2.0 #TODO: 应该是船体移动速度，需挪
         
         self.allocation_method = 'weighted_pseudo_inverse'
         self.allocation_weights = np.array([1.0, 1.0, 1.0, 1.0])
