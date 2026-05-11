@@ -35,19 +35,15 @@ class PathWaypoint:
     x: float
     y: float
     theta: float
-    vx: float = 0.0
-    vy: float = 0.0
-    omega: float = 0.0
+    v: float = 0.5
 
 
 @dataclass
 class ControlTarget:
-    """控制目标数据结构"""
-    mode: ControlMode
-    path_waypoints: Optional[List[PathWaypoint]] = None
-    target_velocity: Optional[float] = None
-    manual_velocity_cmd: Optional[np.ndarray] = None
-    manual_heading_cmd: Optional[float] = None
+    """控制目标数据结构（速度模式无关）"""
+    target_vx: float = 0.0
+    target_vy: float = 0.0
+    target_omega: float = 0.0
 
 
 @dataclass
@@ -64,7 +60,7 @@ class ControlOutput:
 class ControllerStatus:
     """控制器状态"""
     is_running: bool
-    current_mode: ControlMode
-    position_error: float
-    heading_error: float
-    control_output_magnitude: float
+    current_mode: Optional[ControlMode] = None
+    position_error: float = 0.0
+    heading_error: float = 0.0
+    control_output_magnitude: float = 0.0

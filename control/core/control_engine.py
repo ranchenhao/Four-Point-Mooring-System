@@ -10,14 +10,10 @@ from typing import Dict, Optional
 from common.logger import get_logger
 from .pid_controller import TripleDOFPIDController
 from .force_allocator import WeightedForceAllocator
-from .path_tracker import PathTracker
 from ..estimation.eskf import ESKF
 from ..estimation.angle_filter import AngleFilterArray
 from common.dynamics.rope_model import RopeModel
-from common.data_structs import (
-    SensorData, ControlTarget, ControlOutput, ControllerStatus, ControlMode
-)
-from common.data_structs import PathWaypoint
+from common.data_structs import SensorData, ControlTarget, ControlOutput, ControllerStatus
 
 log = get_logger(__name__)
 
@@ -53,11 +49,7 @@ class ControlEngine:
         )
         
         self.rope_model = rope_model
-        self.current_mode = ControlMode.MANUAL
         self.is_running = False
-        
-        self.path_tracker = None
-        self.current_target = None
         self.last_tensions = None
         self.last_time = 0.0
 
@@ -114,42 +106,14 @@ class ControlEngine:
               f"omega={np.degrees(estimated_state[5]):.2f}deg/s")
         
         log.debug("Stage 2: 控制律计算 (PID)")
-        target_vx, target_vy, target_omega = 0.0, 0.0, 0.0
+        target_vx = control_target.target_vx
+        target_vy = control_target.target_vy
+        target_omega = control_target.target_omega
 
-        if control_target.mode == ControlMode.AUTO:
-            log.debug(f"Control target: mode=AUTO, target_velocity={control_target.target_velocity}")
-            #TODO: check this part
-            if control_target.target_velocity is not None:
-                if self.path_tracker is None:
-                    self.path_tracker = PathTracker(lookahead_distance=2.0)
-                if control_target.path_waypoints is not None:
-                    self.path_tracker.set_path(control_target.path_waypoints)
-                tracking = self.path_tracker.compute_target(estimated_state)
-                target_x = tracking['target_x']
-                target_y = tracking['target_y']
-                current_x = estimated_state[0]
-                current_y = estimated_state[1]
-                current_theta = estimated_state[2]
-                dx = target_x - current_x
-                dy = target_y - current_y
-                dist = np.sqrt(dx**2 + dy**2)
-                if dist > 1e-6:
-                    target_heading = np.arctan2(dy, dx)
-                    target_vx = control_target.target_velocity * np.cos(target_heading)
-                    target_vy = control_target.target_velocity * np.sin(target_heading)
-                    angle_diff = target_heading - current_theta
-                    angle_diff = np.arctan2(np.sin(angle_diff), np.cos(angle_diff))
-                    target_omega = angle_diff
-        else:
-            if control_target.manual_velocity_cmd is not None:
-                target_vx = control_target.manual_velocity_cmd[0]
-                target_vy = control_target.manual_velocity_cmd[1]
-            if control_target.manual_heading_cmd is not None:
-                target_omega = control_target.manual_heading_cmd
-            log.debug(f"Control target: mode=MANUAL, vx={target_vx:.3f}, vy={target_vy:.3f}, omega={target_omega:.3f}")
+        log.debug(f"Control target: vx={target_vx:.3f}, vy={target_vy:.3f}, omega={target_omega:.3f}")
         
         control_output, components = self._compute_control_law(
-            estimated_state, control_target, current_time
+            estimated_state, target_vx, target_vy, target_omega, current_time
         )
         log.debug(f"Control output: Fx={control_output[0]:.3f}N, Fy={control_output[1]:.3f}N, M={control_output[2]:.3f}Nm")
         pos_err = abs(components['position']['x']['error']) + abs(components['position']['y']['error'])
@@ -215,63 +179,18 @@ class ControlEngine:
     def _compute_control_law(
         self, 
         estimated_state: np.ndarray, 
-        control_target: ControlTarget,
+        target_vx: float,
+        target_vy: float,
+        target_omega: float,
         current_time: float
     ) -> tuple:
-        """计算控制律"""
+        """计算控制律（模式无关，基于速度）"""
         current_x = estimated_state[0]
         current_y = estimated_state[1]
         current_theta = estimated_state[2]
         current_vx = estimated_state[3]
         current_vy = estimated_state[4]
         current_omega = estimated_state[5]
-
-        if control_target.mode == ControlMode.AUTO:
-            from .path_tracker import PathTracker
-            if self.path_tracker is None:
-                self.path_tracker = PathTracker(lookahead_distance=2.0)
-            
-            if control_target.path_waypoints is not None:
-                self.path_tracker.set_path(control_target.path_waypoints)
-            
-            target_vx = 0.0
-            target_vy = 0.0
-            target_omega = 0.0
-            
-            if control_target.target_velocity is not None:
-                tracking = self.path_tracker.compute_target(estimated_state)
-                target_x = tracking['target_x']
-                target_y = tracking['target_y']
-                
-                dx = target_x - current_x
-                dy = target_y - current_y
-                dist = np.sqrt(dx**2 + dy**2)
-                
-                if dist > 1e-6:
-                    target_heading = np.arctan2(dy, dx)
-                    target_vx = control_target.target_velocity * np.cos(target_heading)
-                    target_vy = control_target.target_velocity * np.sin(target_heading)
-                    
-                    angle_diff = target_heading - current_theta
-                    # 将角度差规范化到 -π, π 范围，即取最短旋转路径
-                    angle_diff = np.arctan2(np.sin(angle_diff), np.cos(angle_diff))
-                    target_omega = angle_diff
-            else:
-                target_vx = 0.0
-                target_vy = 0.0
-                target_omega = 0.0
-        else:
-            if control_target.manual_velocity_cmd is not None:
-                target_vx = control_target.manual_velocity_cmd[0]
-                target_vy = control_target.manual_velocity_cmd[1]
-            else:
-                target_vx = 0.0
-                target_vy = 0.0
-
-            if control_target.manual_heading_cmd is not None:
-                target_omega = control_target.manual_heading_cmd
-            else:
-                target_omega = 0.0
 
         target_velocity = np.array([target_vx, target_vy, target_omega])
         current_velocity = np.array([current_vx, current_vy, current_omega])
@@ -316,17 +235,11 @@ class ControlEngine:
         
         return ControllerStatus(
             is_running=self.is_running,
-            current_mode=self.current_mode,
+            current_mode=None,
             position_error=position_error,
             heading_error=heading_error,
             control_output_magnitude=control_output_magnitude
         )
-    
-    def set_mode(self, mode: ControlMode) -> None:
-        """设置控制模式"""
-        if mode != self.current_mode:
-            self.current_mode = mode
-            self.reset()
     
     def get_internal_state(self) -> Dict:
         """获取内部状态"""
@@ -334,22 +247,9 @@ class ControlEngine:
             'estimated_state': self.eskf.get_state_estimate(),
             'error_state': self.eskf.get_error_state(),
             'gyro_bias': self.eskf.get_gyro_bias(),
-            'current_mode': self.current_mode.value,
             'is_running': self.is_running
         }
-
-    def load_path(self, waypoints: list) -> None:
-        """加载路径点序列"""
-        if self.path_tracker is None:
-            self.path_tracker = PathTracker(lookahead_distance=2.0)
-        self.path_tracker.set_path(waypoints)
-
-    def is_path_complete(self) -> bool:
-        """判断路径是否完成"""
-        if self.path_tracker is not None:
-            return self.path_tracker.is_path_complete()
-        return False
-
+    
     def _init_csv_logger(self) -> None:
         """初始化CSV日志记录器"""
         csv_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 'data', 'control_log.csv')

@@ -12,7 +12,8 @@ import numpy as np
 from .communication.protocol import CommandType, MessageType, SystemState, VesselState, MotorState
 from .communication.websocket_server import WebSocketServerRunner
 from common.logger import get_logger
-from common.data_structs import ControlTarget, ControlMode, SensorData, PathWaypoint
+from common.data_structs import ControlTarget, SensorData, PathWaypoint
+from control.core.path_tracker import PathTracker
 from config import vessel_params
 
 log = get_logger(__name__)
@@ -44,27 +45,17 @@ class InteractionGateway:
         self.websocket_server = None
         self.ws_runner = None
         self.database = None
-        
+
         self.current_mode = "MANUAL"
-        self.current_target = None
-        self.target_waypoints = []
         self.control_thread = None
         self.state_pusher_thread = None
 
-        self._current_control_target = None
-        self._init_default_control_target()
+        self.path_tracker = PathTracker(lookahead_distance=2.0)
+        self._manual_target = ControlTarget()
+        self._current_control_target = ControlTarget()
 
         log.success("交互网关初始化完成")
 
-    def _init_default_control_target(self):
-        """初始化默认控制目标"""
-        self._current_control_target = ControlTarget(
-            mode=ControlMode.MANUAL,
-            manual_velocity_cmd=[0, 0],
-            manual_heading_cmd=0.0,
-            path_waypoints=None
-        )
-    
     def start(self) -> None:
         """启动网关"""
         if self.control_engine is None:
@@ -151,25 +142,18 @@ class InteractionGateway:
         """处理模式切换指令"""
         mode = payload.get('mode', 'MANUAL')
         self.current_mode = mode
-        control_mode = ControlMode.MANUAL if mode == 'MANUAL' else ControlMode.AUTO
-        self.control_engine.set_mode(control_mode)
         return {'status': 'success', 'mode': mode}
     
     def _handle_load_path(self, payload: Dict) -> Dict:
         """处理路径加载"""
         waypoints = payload.get('waypoints', [])
-        self.target_waypoints = waypoints
         log.info(f"收到路径: {len(waypoints)} 个路径点")
+
+        if waypoints:
+            log.debug(f"第一个路径点字段: {list(waypoints[0].keys())}")
+
         wp_objects = [PathWaypoint(**wp) for wp in waypoints]
-
-        self._current_control_target = ControlTarget(
-            mode=ControlMode.AUTO,
-            path_waypoints=wp_objects,
-            manual_velocity_cmd=None,
-            manual_heading_cmd=None
-        )
-
-        self.control_engine.load_path(wp_objects)
+        self.path_tracker.set_path(wp_objects)
         return {'status': 'success', 'waypoints_count': len(waypoints)}
     
     def _handle_manual_control(self, payload: Dict) -> Dict:
@@ -177,21 +161,21 @@ class InteractionGateway:
         velocity_cmd = payload.get('velocity_cmd')
         heading_cmd = payload.get('heading_cmd')
 
-        velocity_array = None
+        target_vx = 0.0
+        target_vy = 0.0
+        target_omega = 0.0
+
         if velocity_cmd is not None:
-            vx = velocity_cmd.get('x', 0.0) if isinstance(velocity_cmd, dict) else 0.0
-            vy = velocity_cmd.get('y', 0.0) if isinstance(velocity_cmd, dict) else 0.0
-            velocity_array = np.array([float(vx), float(vy)])
+            target_vx = float(velocity_cmd.get('x', 0.0))
+            target_vy = float(velocity_cmd.get('y', 0.0))
 
-        heading_value = 0.0
         if heading_cmd is not None:
-            heading_value = float(heading_cmd)
+            target_omega = float(heading_cmd)
 
-        self._current_control_target = ControlTarget(
-            mode=ControlMode.MANUAL,
-            manual_velocity_cmd=velocity_array,
-            manual_heading_cmd=heading_value,
-            path_waypoints=None
+        self._manual_target = ControlTarget(
+            target_vx=target_vx,
+            target_vy=target_vy,
+            target_omega=target_omega
         )
 
         return {'status': 'success'}
@@ -235,9 +219,20 @@ class InteractionGateway:
                     timestamp=time.time()
                 )
 
-                control_output = self.control_engine.compute_control(
-                    sensor_data, self._current_control_target
-                )
+                if self.current_mode == "AUTO":
+                    state = self.control_engine.get_internal_state()['estimated_state']
+                    target_vx, target_vy, target_omega = self.path_tracker.compute_target_velocity(
+                        state[0], state[1], state[2]
+                    )
+                    control_target = ControlTarget(
+                        target_vx=target_vx,
+                        target_vy=target_vy,
+                        target_omega=target_omega
+                    )
+                else:
+                    control_target = self._manual_target
+
+                control_output = self.control_engine.compute_control(sensor_data, control_target)
                 motor_torques = control_output.motor_torques
 
                 self.modbus_client.write_motor_torques(motor_torques)

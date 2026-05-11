@@ -81,9 +81,48 @@ class PathTracker:
             'lookahead_index': self.current_lookahead_index
         }
     
-    def is_path_complete(self) -> bool:
-        """判断路径是否完成"""
-        return self.is_complete
+    def compute_target_velocity(self, x: float, y: float, theta: float) -> Tuple[float, float, float]:
+        """
+        根据当前位置和朝向，计算目标速度
+
+        参数:
+            x: 当前 x 坐标
+            y: 当前 y 坐标
+            theta: 当前朝向 (rad)
+
+        返回:
+            (target_vx, target_vy, target_omega)
+        """
+        if len(self.waypoints) == 0:
+            return 0.0, 0.0, 0.0
+
+        state = np.array([x, y, theta, 0.0, 0.0, 0.0])
+        target_info = self.compute_target(state)
+
+        target_x = target_info['target_x']
+        target_y = target_info['target_y']
+
+        dx = target_x - x
+        dy = target_y - y
+        dist = np.sqrt(dx**2 + dy**2)
+
+        if dist < 1e-6:
+            return 0.0, 0.0, 0.0
+
+        target_heading = np.arctan2(dy, dx)
+
+        speed = self.waypoints[self.current_lookahead_index].v
+        target_vx = speed * np.cos(target_heading)
+        target_vy = speed * np.sin(target_heading)
+
+        angle_diff = target_heading - theta
+        angle_diff = np.arctan2(np.sin(angle_diff), np.cos(angle_diff))
+
+        from config.vessel_params import vessel_params
+        max_omega = vessel_params.max_angular_velocity
+        target_omega = np.clip(angle_diff, -max_omega, max_omega)
+
+        return target_vx, target_vy, target_omega
     
     def _find_closest_waypoint(self, x: float, y: float) -> int:
         """找到最近的路径点"""

@@ -16,7 +16,8 @@ log = get_logger(__name__)
 def generate_square_path(
     size: float = 20.0,
     step: float = 1.0,
-    clockwise: bool = True
+    clockwise: bool = True,
+    speed: float = 0.5
 ) -> List[dict]:
     """
     生成方形路径: (0,0) -> (20,0) -> (20,20) -> (0,20) -> (0,0)
@@ -25,53 +26,45 @@ def generate_square_path(
         size: 方形边长 (米)
         step: 路径点间隔 (米)
         clockwise: 是否顺时针
+        speed: 目标速度 (m/s)
 
     返回:
-        路径点列表，每个元素为 dict: {x, y, theta, vx, vy, omega}
+        路径点列表，每个元素为 dict: {x, y, theta, v}
     """
     waypoints = []
 
     if clockwise:
-        # 第一段：(0,0) -> (20,0) 沿 x 正向
         x = np.arange(0, size + step, step)
         for xi in x:
-            waypoints.append({'x': xi, 'y': 0.0, 'theta': 0.0, 'vx': 0.5, 'vy': 0.0, 'omega': 0.0})
+            waypoints.append({'x': xi, 'y': 0.0, 'theta': 0.0, 'v': speed})
 
-        # 第二段：(20,0) -> (20,20) 沿 y 正向
         y = np.arange(step, size + step, step)
         for yi in y:
-            waypoints.append({'x': size, 'y': yi, 'theta': np.pi/2, 'vx': 0.0, 'vy': 0.5, 'omega': 0.0})
+            waypoints.append({'x': size, 'y': yi, 'theta': 0.0, 'v': speed})
 
-        # 第三段：(20,20) -> (0,20) 沿 x 负向
         x = np.arange(size - step, -step, -step)
         for xi in x:
-            waypoints.append({'x': xi, 'y': size, 'theta': np.pi, 'vx': -0.5, 'vy': 0.0, 'omega': 0.0})
+            waypoints.append({'x': xi, 'y': size, 'theta': 0.0, 'v': speed})
 
-        # 第四段：(0,20) -> (0,0) 沿 y 负向
         y = np.arange(size - step, -step, -step)
         for yi in y:
-            waypoints.append({'x': 0.0, 'y': yi, 'theta': -np.pi/2, 'vx': 0.0, 'vy': -0.5, 'omega': 0.0})
+            waypoints.append({'x': 0.0, 'y': yi, 'theta': 0.0, 'v': speed})
     else:
-        # 逆时针
-        # 第一段：(0,0) -> (0,20) 沿 y 正向
         y = np.arange(0, size + step, step)
         for yi in y:
-            waypoints.append({'x': 0.0, 'y': yi, 'theta': np.pi/2, 'vx': 0.0, 'vy': 0.5, 'omega': 0.0})
+            waypoints.append({'x': 0.0, 'y': yi, 'theta': 0.0, 'v': speed})
 
-        # 第二段：(0,20) -> (20,20) 沿 x 正向
         x = np.arange(step, size + step, step)
         for xi in x:
-            waypoints.append({'x': xi, 'y': size, 'theta': 0.0, 'vx': 0.5, 'vy': 0.0, 'omega': 0.0})
+            waypoints.append({'x': xi, 'y': size, 'theta': 0.0, 'v': speed})
 
-        # 第三段：(20,20) -> (20,0) 沿 y 负向
         y = np.arange(size - step, -step, -step)
         for yi in y:
-            waypoints.append({'x': size, 'y': yi, 'theta': -np.pi/2, 'vx': 0.0, 'vy': -0.5, 'omega': 0.0})
+            waypoints.append({'x': size, 'y': yi, 'theta': 0.0, 'v': speed})
 
-        # 第四段：(20,0) -> (0,0) 沿 x 负向
         x = np.arange(size - step, -step, -step)
         for xi in x:
-            waypoints.append({'x': xi, 'y': 0.0, 'theta': np.pi, 'vx': -0.5, 'vy': 0.0, 'omega': 0.0})
+            waypoints.append({'x': xi, 'y': 0.0, 'theta': 0.0, 'v': speed})
 
     return waypoints
 
@@ -79,11 +72,9 @@ def generate_square_path(
 def save_to_file(waypoints: List[dict], filepath: str):
     """Save path to file"""
     with open(filepath, 'w') as f:
-        f.write("# 20m x 20m Square Path\n")
-        f.write("# Format: x,y,theta,vx,vy,omega\n")
-        f.write("# x,y,theta,vx,vy,omega\n")
+        f.write("# Format: x,y,theta,v\n")
         for wp in waypoints:
-            f.write(f"{wp['x']},{wp['y']},{wp['theta']},{wp['vx']},{wp['vy']},{wp['omega']}\n")
+            f.write(f"{wp['x']},{wp['y']},{wp['theta']},{wp['v']}\n")
     log.info(f"Path saved to: {filepath}")
 
 

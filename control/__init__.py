@@ -5,18 +5,16 @@ Control Module - 船舶定位控制系统
 
 from .core.control_engine import (
     ControlEngine,
-    ControlMode,
     SensorData,
-    PathWaypoint,
     ControlTarget,
     ControlOutput,
     ControllerStatus
 )
 from .core.path_tracker import PathTracker
+from common.data_structs import PathWaypoint
 
 __all__ = [
     'ControlEngine',
-    'ControlMode',
     'SensorData',
     'PathWaypoint',
     'ControlTarget',
