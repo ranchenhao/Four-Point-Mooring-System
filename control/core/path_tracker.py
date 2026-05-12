@@ -53,7 +53,7 @@ class PathTracker:
             current_state: 当前状态 [x, y, theta, vx, vy, omega]
             
         返回:
-            dict: 包含 target_x, target_y, lookahead_index
+            dict: 包含 target_x, target_y, target_theta, lookahead_index
         """
         if len(self.waypoints) == 0:
             return {
@@ -78,6 +78,7 @@ class PathTracker:
         return {
             'target_x': target_wp.x,
             'target_y': target_wp.y,
+            'target_theta': target_wp.theta,
             'lookahead_index': self.current_lookahead_index
         }
     
@@ -101,6 +102,7 @@ class PathTracker:
 
         target_x = target_info['target_x']
         target_y = target_info['target_y']
+        target_theta = target_info['target_theta']
 
         dx = target_x - x
         dy = target_y - y
@@ -109,13 +111,11 @@ class PathTracker:
         if dist < 1e-6:
             return 0.0, 0.0, 0.0
 
-        target_heading = np.arctan2(dy, dx)
-
         speed = self.waypoints[self.current_lookahead_index].v
-        target_vx = speed * np.cos(target_heading)
-        target_vy = speed * np.sin(target_heading)
+        target_vx = speed * np.cos(np.arctan2(dy, dx))
+        target_vy = speed * np.sin(np.arctan2(dy, dx))
 
-        angle_diff = target_heading - theta
+        angle_diff = target_theta - theta
         angle_diff = np.arctan2(np.sin(angle_diff), np.cos(angle_diff))
 
         from config.vessel_params import vessel_params

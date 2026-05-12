@@ -49,7 +49,7 @@ def simulate_path_tracking(waypoints: list, dt: float = 0.1):
     state = initial_state.copy()
 
     time_list, x_list, y_list, theta_list = [], [], [], []
-    error_pos_list, error_theta_list = [], []
+    error_pos_list, error_theta_list, error_vel_list, error_omega_list = [], [], [], []
 
     t = 0.0
     max_steps = 10000
@@ -108,6 +108,8 @@ def simulate_path_tracking(waypoints: list, dt: float = 0.1):
         theta_list.append(theta)
         error_pos_list.append(np.sqrt((x - target_x)**2 + (y - target_y)**2))
         error_theta_list.append(abs(theta - target_theta))
+        error_vel_list.append(np.sqrt((state[3] - target_vx)**2 + (state[4] - target_vy)**2))
+        error_omega_list.append(state[5] - target_omega)
 
         t += dt
 
@@ -115,11 +117,11 @@ def simulate_path_tracking(waypoints: list, dt: float = 0.1):
             print(f"t={t:.1f}s: pos=({x:.2f}, {y:.2f}), target=({target_x:.2f}, {target_y:.2f})")
 
     return (time_list, x_list, y_list, theta_list,
-            error_pos_list, error_theta_list)
+            error_pos_list, error_theta_list, error_vel_list, error_omega_list)
 
 
 def plot_results(time_list, x_list, y_list, theta_list,
-                error_pos_list, error_theta_list):
+                error_pos_list, error_theta_list, error_vel_list, error_omega_list):
     """绘制仿真结果"""
     fig, axes = plt.subplots(2, 2, figsize=(12, 10))
 
@@ -133,16 +135,30 @@ def plot_results(time_list, x_list, y_list, theta_list,
     axes[0, 0].grid(True, alpha=0.3)
     axes[0, 0].legend()
 
-    axes[0, 1].plot(time_list, error_pos_list, 'r-', linewidth=1.5)
+    # axes[0, 1].plot(time_list, error_pos_list, 'r-', linewidth=1.5)
+    # axes[0, 1].plot(time_list, error_vel_list, 'r-', linewidth=1.5)
+    # axes[0, 1].set_xlabel('Time (s)')
+    # axes[0, 1].set_ylabel('Position Error (m)')
+    # axes[0, 1].set_title('Position Error')
+    # axes[0, 1].grid(True, alpha=0.3)
+
+    axes[0, 1].plot(time_list, error_vel_list, 'r-', linewidth=1.5)
     axes[0, 1].set_xlabel('Time (s)')
-    axes[0, 1].set_ylabel('Position Error (m)')
-    axes[0, 1].set_title('Position Error')
+    axes[0, 1].set_ylabel('Velocity Error (m/s)')
+    axes[0, 1].set_title('Velocity Error')
     axes[0, 1].grid(True, alpha=0.3)
 
-    axes[1, 0].plot(time_list, error_theta_list, 'g-', linewidth=1.5)
+    # axes[1, 0].plot(time_list, error_theta_list, 'g-', linewidth=1.5)
+    # axes[1, 0].plot(time_list, error_omega_list, 'g-', linewidth=1.5)
+    # axes[1, 0].set_xlabel('Time (s)')
+    # axes[1, 0].set_ylabel('Heading Error (rad)')
+    # axes[1, 0].set_title('Heading Error')
+    # axes[1, 0].grid(True, alpha=0.3)
+
+    axes[1, 0].plot(time_list, error_omega_list, 'g-', linewidth=1.5)
     axes[1, 0].set_xlabel('Time (s)')
-    axes[1, 0].set_ylabel('Heading Error (rad)')
-    axes[1, 0].set_title('Heading Error')
+    axes[1, 0].set_ylabel('Angular Velocity Error (rad/s)')
+    axes[1, 0].set_title('Angular Velocity Error')
     axes[1, 0].grid(True, alpha=0.3)
 
     axes[1, 1].plot(time_list, x_list, 'b-', label='X')

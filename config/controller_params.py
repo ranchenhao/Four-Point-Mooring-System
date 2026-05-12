@@ -9,15 +9,16 @@ class ControllerParams:
     """控制器参数"""
     def __init__(self):
         self.pid_position = {
-            'kp': 5000.0,
-            'ki': 0.0,
+            'kp': 10000.0,
+            'ki': 1000.0,
             'kd': 0.0,
             'output_limit': 30000.0,
             'integral_limit': 50000.0
         }
         
         self.pid_angle = {
-            'kp': 100000.0,
+            # radians
+            'kp': 10000.0,
             'ki': 0.0,
             'kd': 0.0,
             'output_limit': 100000.0,
