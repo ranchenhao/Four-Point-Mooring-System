@@ -6,6 +6,7 @@ Provides debug, info, success, warning, error, fatal levels with ANSI colors.
 import sys
 import logging
 import datetime
+import os
 
 logging.SUCCESS = 25
 logging.FATAL = 60
@@ -112,4 +113,27 @@ def _init_from_env():
     if level is not None:
         set_level(level)
 
+
+def _init_file_handler():
+    """Initialize file handler for logging to data/*.txt"""
+    project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    data_dir = os.path.join(project_root, 'data')
+    os.makedirs(data_dir, exist_ok=True)
+
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    log_filename = f"{timestamp}_logger.txt"
+    log_filepath = os.path.join(data_dir, log_filename)
+
+    file_handler = logging.FileHandler(log_filepath, encoding='utf-8')
+    file_handler.setLevel(logging.DEBUG)
+    file_formatter = logging.Formatter(
+        '[%(levelname)s] %(asctime)s %(name)s | %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+    file_handler.setFormatter(file_formatter)
+
+    _root.addHandler(file_handler)
+
+
 _init_from_env()
+_init_file_handler()

@@ -7,7 +7,7 @@ from .communication.websocket_server import AsyncWebSocketServer, WebSocketServe
 from .communication.modbus_client import ModbusClient
 from control.core.control_engine import ControlEngine
 from config import communication_params, controller_params
-from common.logger import get_logger
+from common.utils.system_logger import get_logger
 import numpy as np
 import sys
 import time

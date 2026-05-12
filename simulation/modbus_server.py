@@ -10,7 +10,7 @@ import time
 import struct
 import socket
 import selectors
-from common.logger import get_logger
+from common.utils.system_logger import get_logger
 from config.vessel_params import VesselParams
 from config.sensor_params import SensorParams
 from common.dynamics.rope_model import RopeModel

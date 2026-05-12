@@ -5,7 +5,7 @@
 
 import numpy as np
 from typing import Tuple
-from common.logger import get_logger
+from common.utils.system_logger import get_logger
 
 log = get_logger(__name__)
 

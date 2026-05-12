@@ -11,8 +11,9 @@ import numpy as np
 
 from .communication.protocol import CommandType, MessageType, SystemState, VesselState, MotorState
 from .communication.websocket_server import WebSocketServerRunner
-from common.logger import get_logger
-from common.data_structs import ControlTarget, SensorData, PathWaypoint
+from common.utils.system_logger import get_logger
+from common.utils.data_structs import ControlTarget, SensorData, PathWaypoint
+from common.utils.csv_logger import CSVLogger, create_csv_data
 from control.core.path_tracker import PathTracker
 from config import vessel_params
 
@@ -54,6 +55,8 @@ class InteractionGateway:
         self._manual_target = ControlTarget()
         self._current_control_target = ControlTarget()
 
+        self.csv_logger = CSVLogger()
+
         log.success("交互网关初始化完成")
 
     def start(self) -> None:
@@ -94,6 +97,8 @@ class InteractionGateway:
         """
         command_type = command.get('command')
         payload = command.get('payload', {})
+
+        log.info(f"收到上位机指令: {command_type} | payload: {payload}")
         
         if command_type == CommandType.START.value:
             return self._handle_start(payload)
@@ -234,6 +239,21 @@ class InteractionGateway:
 
                 control_output = self.control_engine.compute_control(sensor_data, control_target)
                 motor_torques = control_output.motor_torques
+                estimated_state = control_output.estimated_state
+                rope_tensions = control_output.rope_tensions
+
+                csv_data = create_csv_data(
+                    timestamp=sensor_data.timestamp,
+                    sensor_data=sensor_data,
+                    estimated_state=estimated_state,
+                    target_vx=control_target.target_vx,
+                    target_vy=control_target.target_vy,
+                    target_omega=control_target.target_omega,
+                    control_forces=control_output.control_forces,
+                    rope_tensions=rope_tensions,
+                    motor_torques=motor_torques
+                )
+                self.csv_logger.push(csv_data)
 
                 self.modbus_client.write_motor_torques(motor_torques)
                 self.current_motor_torques = motor_torques

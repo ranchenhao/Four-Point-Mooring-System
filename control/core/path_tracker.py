@@ -5,7 +5,7 @@
 
 import numpy as np
 from typing import List, Tuple
-from common.data_structs import PathWaypoint
+from common.utils.data_structs import PathWaypoint
 
 
 class PathTracker:

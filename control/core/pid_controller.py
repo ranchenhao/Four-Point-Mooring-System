@@ -6,7 +6,7 @@ PID控制器
 import numpy as np
 from typing import Tuple, Dict
 from config import controller_params
-from common.logger import get_logger
+from common.utils.system_logger import get_logger
 
 log = get_logger(__name__)
 

@@ -9,7 +9,7 @@ from config.sensor_params import sensor_params
 from config.vessel_params import vessel_params
 from common.utils.rotation import rotation_matrix_2d
 from common.dynamics.rope_model import RopeModel
-from common.logger import get_logger
+from common.utils.system_logger import get_logger
 
 log = get_logger(__name__)
 

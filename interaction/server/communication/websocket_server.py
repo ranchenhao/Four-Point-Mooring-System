@@ -8,7 +8,7 @@ import websockets
 import json
 from typing import Set, Dict, Callable, Optional
 from .protocol import WebSocketProtocol, MessageType
-from common.logger import get_logger
+from common.utils.system_logger import get_logger
 
 log = get_logger(__name__)
 

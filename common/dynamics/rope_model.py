@@ -6,7 +6,7 @@
 import numpy as np
 from typing import Tuple, List, Dict, Optional
 from common.utils.rotation import rotation_matrix_2d
-from common.logger import get_logger
+from common.utils.system_logger import get_logger
 from config.vessel_params import vessel_params
 
 log = get_logger(__name__)

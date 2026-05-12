@@ -9,7 +9,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
-from common.data_structs import PathWaypoint, SensorData, ControlTarget
+from common.utils.data_structs import PathWaypoint, SensorData, ControlTarget
 from common.dynamics.vessel_model import VesselDynamics
 from common.dynamics.rope_model import RopeModel
 from control.core.control_engine import ControlEngine

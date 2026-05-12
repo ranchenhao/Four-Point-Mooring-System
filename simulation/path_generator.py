@@ -8,7 +8,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from typing import List, Tuple
-from common.logger import get_logger
+from common.utils.system_logger import get_logger
 
 log = get_logger(__name__)
 

@@ -11,7 +11,7 @@ from .core.control_engine import (
     ControllerStatus
 )
 from .core.path_tracker import PathTracker
-from common.data_structs import PathWaypoint
+from common.utils.data_structs import PathWaypoint
 
 __all__ = [
     'ControlEngine',

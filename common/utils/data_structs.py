@@ -54,6 +54,7 @@ class ControlOutput:
     error_covariance: np.ndarray
     rope_tensions: np.ndarray
     timestamp: float
+    control_forces: np.ndarray = None
 
 
 @dataclass

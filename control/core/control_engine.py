@@ -4,16 +4,14 @@
 """
 
 import numpy as np
-import csv
-import os
 from typing import Dict, Optional
-from common.logger import get_logger
+from common.utils.system_logger import get_logger
 from .pid_controller import TripleDOFPIDController
 from .force_allocator import WeightedForceAllocator
 from ..estimation.eskf import ESKF
 from ..estimation.angle_filter import AngleFilterArray
 from common.dynamics.rope_model import RopeModel
-from common.data_structs import SensorData, ControlTarget, ControlOutput, ControllerStatus
+from common.utils.data_structs import SensorData, ControlTarget, ControlOutput, ControllerStatus
 
 log = get_logger(__name__)
 
@@ -52,9 +50,6 @@ class ControlEngine:
         self.is_running = False
         self.last_tensions = None
         self.last_time = 0.0
-
-        self.csv_logger = None
-        self._init_csv_logger()
     
     def initialize(self, initial_state: np.ndarray) -> None:
         """
@@ -137,24 +132,13 @@ class ControlEngine:
         error_covariance = self.eskf.get_state_covariance()[:6, :6]
         log.debug(f"Stage 5: 构建输出, cov diag=[{', '.join(f'{e:.3f}' for e in error_covariance.diagonal())}]")
 
-        self._log_to_csv(
-            timestamp=current_time,
-            sensor_data=sensor_data,
-            estimated_state=estimated_state,
-            target_vx=target_vx,
-            target_vy=target_vy,
-            target_omega=target_omega,
-            control_output=control_output,
-            rope_tensions=rope_tensions,
-            motor_torques=motor_torques
-        )
-
         return ControlOutput(
             motor_torques=motor_torques,
             estimated_state=estimated_state,
             error_covariance=error_covariance,
             rope_tensions=rope_tensions,
-            timestamp=current_time
+            timestamp=current_time,
+            control_forces=control_output
         )
     
     def _estimate_state(self, sensor_data: SensorData, dt: float) -> np.ndarray:
@@ -249,78 +233,3 @@ class ControlEngine:
             'gyro_bias': self.eskf.get_gyro_bias(),
             'is_running': self.is_running
         }
-    
-    def _init_csv_logger(self) -> None:
-        """初始化CSV日志记录器"""
-        csv_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), 'data', 'control_log.csv')
-        os.makedirs(os.path.dirname(csv_path), exist_ok=True)
-
-        fieldnames = [
-            'timestamp',
-            'gps_x', 'gps_y', 'gps_theta',
-            'imu_accel_x', 'imu_accel_y', 'imu_omega',
-            'est_x', 'est_y', 'est_theta', 'est_vx', 'est_vy', 'est_omega',
-            'target_vx', 'target_vy', 'target_omega',
-            'angle_0', 'angle_1', 'angle_2', 'angle_3', 'angle_4', 'angle_5', 'angle_6', 'angle_7',
-            'Fx', 'Fy', 'M',
-            'tension_0', 'tension_1', 'tension_2', 'tension_3',
-            'torque_0', 'torque_1', 'torque_2', 'torque_3'
-        ]
-
-        self.csv_logger = open(csv_path, 'w', newline='')
-        self.csv_writer = csv.DictWriter(self.csv_logger, fieldnames=fieldnames)
-        self.csv_writer.writeheader()
-        self.csv_logger.flush()
-
-    def _log_to_csv(
-        self,
-        timestamp: float,
-        sensor_data: SensorData,
-        estimated_state: np.ndarray,
-        target_vx: float,
-        target_vy: float,
-        target_omega: float,
-        control_output: np.ndarray,
-        rope_tensions: np.ndarray,
-        motor_torques: np.ndarray
-    ) -> None:
-        """记录控制数据到CSV"""
-        row = {
-            'timestamp': timestamp,
-            'gps_x': sensor_data.gps_x,
-            'gps_y': sensor_data.gps_y,
-            'gps_theta': sensor_data.gps_theta,
-            'imu_accel_x': sensor_data.imu_accel_x,
-            'imu_accel_y': sensor_data.imu_accel_y,
-            'imu_omega': sensor_data.imu_omega,
-            'est_x': estimated_state[0],
-            'est_y': estimated_state[1],
-            'est_theta': estimated_state[2],
-            'est_vx': estimated_state[3],
-            'est_vy': estimated_state[4],
-            'est_omega': estimated_state[5],
-            'target_vx': target_vx,
-            'target_vy': target_vy,
-            'target_omega': target_omega,
-            'angle_0': sensor_data.angles[0] if len(sensor_data.angles) > 0 else 0.0,
-            'angle_1': sensor_data.angles[1] if len(sensor_data.angles) > 1 else 0.0,
-            'angle_2': sensor_data.angles[2] if len(sensor_data.angles) > 2 else 0.0,
-            'angle_3': sensor_data.angles[3] if len(sensor_data.angles) > 3 else 0.0,
-            'angle_4': sensor_data.angles[4] if len(sensor_data.angles) > 4 else 0.0,
-            'angle_5': sensor_data.angles[5] if len(sensor_data.angles) > 5 else 0.0,
-            'angle_6': sensor_data.angles[6] if len(sensor_data.angles) > 6 else 0.0,
-            'angle_7': sensor_data.angles[7] if len(sensor_data.angles) > 7 else 0.0,
-            'Fx': control_output[0],
-            'Fy': control_output[1],
-            'M': control_output[2],
-            'tension_0': rope_tensions[0] if len(rope_tensions) > 0 else 0.0,
-            'tension_1': rope_tensions[1] if len(rope_tensions) > 1 else 0.0,
-            'tension_2': rope_tensions[2] if len(rope_tensions) > 2 else 0.0,
-            'tension_3': rope_tensions[3] if len(rope_tensions) > 3 else 0.0,
-            'torque_0': motor_torques[0] if len(motor_torques) > 0 else 0.0,
-            'torque_1': motor_torques[1] if len(motor_torques) > 1 else 0.0,
-            'torque_2': motor_torques[2] if len(motor_torques) > 2 else 0.0,
-            'torque_3': motor_torques[3] if len(motor_torques) > 3 else 0.0,
-        }
-        self.csv_writer.writerow(row)
-        self.csv_logger.flush()

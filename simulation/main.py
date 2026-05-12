@@ -3,7 +3,7 @@ Simulation Server Main Entry Point
 """
 
 from .modbus_server import SimulationModbusServer, SimulationConfig
-from common.logger import get_logger
+from common.utils.system_logger import get_logger
 import sys
 
 log = get_logger(__name__)

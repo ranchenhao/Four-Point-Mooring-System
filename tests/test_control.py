@@ -7,10 +7,10 @@ import sys
 sys.path.insert(0, '..')
 
 from control.core.control_engine import ControlEngine
-from common.data_structs import (
+from common.utils.data_structs import (
     ControlMode, SensorData, PathWaypoint, ControlTarget
 )
-from common.logger import get_logger
+from common.utils.system_logger import get_logger
 
 log = get_logger(__name__)
 

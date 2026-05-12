@@ -1,0 +1,9 @@
+[SUCCESS] 2026-05-12 11:01:28 supply_platform.__main__ | 启动仿真服务器...
+[SUCCESS] 2026-05-12 11:01:28 supply_platform.common.dynamics.rope_model | 绳索张力模型初始化完成
+[SUCCESS] 2026-05-12 11:01:28 supply_platform.simulation.environment.disturbance | 环境扰动参数初始化完成
+[SUCCESS] 2026-05-12 11:01:28 supply_platform.common.dynamics.vessel_model | 船体动力学模型初始化完成
+[SUCCESS] 2026-05-12 11:01:28 supply_platform.simulation.modbus_server | 仿真Modbus服务器初始化完成 (端口: 10502)
+[INFO] 2026-05-12 11:01:28 supply_platform.simulation.modbus_server | 初始状态设置为: [0. 0. 0. 0. 0. 0.]
+[INFO] 2026-05-12 11:01:28 supply_platform.simulation.modbus_server | ModbusTCP服务器监听: 0.0.0.0:10502
+[SUCCESS] 2026-05-12 11:01:28 supply_platform.simulation.modbus_server | 仿真Modbus服务器已启动
+[SUCCESS] 2026-05-12 11:01:28 supply_platform.__main__ | 仿真服务器运行中，按Ctrl+C停止
