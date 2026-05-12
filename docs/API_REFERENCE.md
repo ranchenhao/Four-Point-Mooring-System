@@ -1,12 +1,12 @@
-# API参考文档
+# API Reference Document
 
-## 控制模块 API
+## Control Module API
 
 ### ControlEngine
 
-控制模块的统一对外接口，提供船舶定位控制功能。
+The unified external interface of the control module, providing vessel positioning control functionality.
 
-#### 初始化
+#### Initialization
 
 ```python
 from control.core.control_engine import ControlEngine
@@ -14,86 +14,86 @@ from control.core.control_engine import ControlEngine
 control_engine = ControlEngine(config)
 ```
 
-**参数**:
-- `config` (Dict): 控制器配置字典
+**Parameters**:
+- `config` (Dict): Controller configuration dictionary
 
-#### 方法
+#### Methods
 
 ##### initialize()
 
-初始化控制器状态。
+Initialize controller state.
 
 ```python
 control_engine.initialize(initial_state)
 ```
 
-**参数**:
-- `initial_state` (np.ndarray): 初始状态 [x, y, theta, vx, vy, omega]
+**Parameters**:
+- `initial_state` (np.ndarray): Initial state [x, y, theta, vx, vy, omega]
 
 ##### compute_control()
 
-计算控制输出（核心接口）。
+Compute control output (core interface).
 
 ```python
 control_output = control_engine.compute_control(sensor_data, control_target)
 ```
 
-**参数**:
-- `sensor_data` (SensorData): 传感器原始数据
-- `control_target` (ControlTarget): 控制目标（自动/手动）
+**Parameters**:
+- `sensor_data` (SensorData): Raw sensor data
+- `control_target` (ControlTarget): Control target (auto/manual)
 
-**返回**:
-- `ControlOutput`: 控制输出对象
+**Returns**:
+- `ControlOutput`: Control output object
 
 ##### get_controller_status()
 
-获取控制器状态。
+Get controller status.
 
 ```python
 status = control_engine.get_controller_status()
 ```
 
-**返回**:
-- `ControllerStatus`: 控制器状态对象
+**Returns**:
+- `ControllerStatus`: Controller status object
 
 ##### update_controller_params()
 
-在线更新控制器参数。
+Online update controller parameters.
 
 ```python
 control_engine.update_controller_params(params)
 ```
 
-**参数**:
-- `params` (Dict): 参数字典，如 {'pid_x_kp': 6000.0}
+**Parameters**:
+- `params` (Dict): Parameter dictionary, e.g., {'pid_x_kp': 6000.0}
 
 ##### set_mode()
 
-设置控制模式。
+Set control mode.
 
 ```python
 control_engine.set_mode(ControlMode.AUTO)
 ```
 
-**参数**:
-- `mode` (ControlMode): 控制模式（MANUAL/AUTO）
+**Parameters**:
+- `mode` (ControlMode): Control mode (MANUAL/AUTO)
 
 ##### load_path()
 
-加载路径点序列。
+Load waypoint sequence.
 
 ```python
 control_engine.load_path(waypoints)
 ```
 
-**参数**:
-- `waypoints` (List[PathWaypoint]): 路径点列表
+**Parameters**:
+- `waypoints` (List[PathWaypoint]): Waypoint list
 
 ### PathTracker
 
-路径追踪算法，根据当前位置和路径点序列计算期望速度和朝向。
+Path tracking algorithm that computes desired velocity and heading based on current position and waypoint sequence.
 
-#### 初始化
+#### Initialization
 
 ```python
 from control.core.path_tracker import PathTracker
@@ -101,44 +101,44 @@ from control.core.path_tracker import PathTracker
 tracker = PathTracker(lookahead_distance=2.0)
 ```
 
-**参数**:
-- `lookahead_distance` (float): 前看距离 [m]
+**Parameters**:
+- `lookahead_distance` (float): Lookahead distance [m]
 
-#### 方法
+#### Methods
 
 ##### set_path()
 
-设置路径点序列。
+Set waypoint sequence.
 
 ```python
 tracker.set_path(waypoints)
 ```
 
-**参数**:
-- `waypoints` (List[PathWaypoint]): 路径点列表
+**Parameters**:
+- `waypoints` (List[PathWaypoint]): Waypoint list
 
 ##### compute_target()
 
-计算当前目标。
+Compute current target.
 
 ```python
 target = tracker.compute_target(current_state, target_velocity)
 ```
 
-**参数**:
-- `current_state` (np.ndarray): 当前状态 [x, y, theta, vx, vy, omega]
-- `target_velocity` (float): 目标平移速度 [m/s]
+**Parameters**:
+- `current_state` (np.ndarray): Current state [x, y, theta, vx, vy, omega]
+- `target_velocity` (float): Target translation velocity [m/s]
 
-**返回**:
-- `PathTrackingOutput`: 追踪输出
+**Returns**:
+- `PathTrackingOutput`: Tracking output
 
-## 交互模块 API
+## Interaction Module API
 
 ### InteractionGateway
 
-交互服务器主网关，负责指令路由与调度。
+Main gateway of the interaction server, responsible for command routing and scheduling.
 
-#### 初始化
+#### Initialization
 
 ```python
 from interaction.server.gateway import InteractionGateway
@@ -147,14 +147,14 @@ from config import communication_params
 gateway = InteractionGateway(communication_params.__dict__)
 ```
 
-**参数**:
-- `config` (Dict): 网关配置字典
+**Parameters**:
+- `config` (Dict): Gateway configuration dictionary
 
-#### 方法
+#### Methods
 
 ##### start()
 
-启动网关。
+Start gateway.
 
 ```python
 gateway.start()
@@ -162,7 +162,7 @@ gateway.start()
 
 ##### stop()
 
-停止网关。
+Stop gateway.
 
 ```python
 gateway.stop()
@@ -170,50 +170,50 @@ gateway.stop()
 
 ##### handle_client_command()
 
-处理客户端指令。
+Handle client command.
 
 ```python
 response = gateway.handle_client_command(command)
 ```
 
-**参数**:
-- `command` (Dict): 客户端指令
+**Parameters**:
+- `command` (Dict): Client command
 
-**返回**:
-- `Dict`: 响应消息（可选）
+**Returns**:
+- `Dict`: Response message (optional)
 
 ##### get_system_status()
 
-获取系统状态。
+Get system status.
 
 ```python
 status = gateway.get_system_status()
 ```
 
-**返回**:
-- `Dict`: 系统状态字典
+**Returns**:
+- `Dict`: System status dictionary
 
 ##### update_parameters()
 
-在线更新参数。
+Online update parameters.
 
 ```python
 success = gateway.update_parameters(params)
 ```
 
-**参数**:
-- `params` (Dict): 参数字典
+**Parameters**:
+- `params` (Dict): Parameter dictionary
 
-**返回**:
-- `bool`: 是否成功
+**Returns**:
+- `bool`: Success status
 
-## 仿真模块 API
+## Simulation Module API
 
 ### SimulationModbusServer
 
-仿真ModbusTCP服务器，提供物理环境仿真。
+Simulation ModbusTCP server providing physical environment simulation.
 
-#### 初始化
+#### Initialization
 
 ```python
 from simulation.modbus_server import SimulationModbusServer, SimulationConfig
@@ -222,15 +222,15 @@ config = SimulationConfig()
 server = SimulationModbusServer(config, port=10502)
 ```
 
-**参数**:
-- `config` (SimulationConfig): 仿真配置
-- `port` (int): ModbusTCP端口
+**Parameters**:
+- `config` (SimulationConfig): Simulation configuration
+- `port` (int): ModbusTCP port
 
-#### 方法
+#### Methods
 
 ##### start()
 
-启动仿真服务器。
+Start simulation server.
 
 ```python
 server.start()
@@ -238,7 +238,7 @@ server.start()
 
 ##### stop()
 
-停止仿真服务器。
+Stop simulation server.
 
 ```python
 server.stop()
@@ -246,7 +246,7 @@ server.stop()
 
 ##### step()
 
-执行单步仿真。
+Execute single simulation step.
 
 ```python
 server.step()
@@ -254,29 +254,29 @@ server.step()
 
 ##### set_initial_state()
 
-设置初始状态。
+Set initial state.
 
 ```python
 server.set_initial_state(state)
 ```
 
-**参数**:
-- `state` (np.ndarray): 初始状态 [x, y, theta, vx, vy, omega]
+**Parameters**:
+- `state` (np.ndarray): Initial state [x, y, theta, vx, vy, omega]
 
 ##### get_simulation_state()
 
-获取仿真状态。
+Get simulation state.
 
 ```python
 state = server.get_simulation_state()
 ```
 
-**返回**:
-- `Dict`: 仿真状态字典
+**Returns**:
+- `Dict`: Simulation state dictionary
 
 ##### reset_simulation()
 
-重置仿真。
+Reset simulation.
 
 ```python
 server.reset_simulation()
@@ -284,97 +284,97 @@ server.reset_simulation()
 
 ##### write_motor_torques()
 
-写入电机扭矩（模拟）。
+Write motor torques (simulated).
 
 ```python
 server.write_motor_torques(torques)
 ```
 
-**参数**:
-- `torques` (np.ndarray): 电机扭矩数组 [T1, T2, T3, T4]
+**Parameters**:
+- `torques` (np.ndarray): Motor torque array [T1, T2, T3, T4]
 
-## 数据结构
+## Data Structures
 
 ### SensorData
 
-传感器数据结构。
+Sensor data structure.
 
 ```python
 @dataclass
 class SensorData:
-    gps_x: float              # GPS X坐标 [m]
-    gps_y: float              # GPS Y坐标 [m]
-    gps_theta: float           # GPS朝向 [rad]
-    imu_accel_x: float        # IMU X加速度 [m/s²]
-    imu_accel_y: float        # IMU Y加速度 [m/s²]
-    imu_omega: float          # IMU角速度 [rad/s]
-    angles: np.ndarray        # 角度传感器数据 (8个)
-    rope_lengths: np.ndarray  # 编码器数据 (4个)
-    timestamp: float         # 时间戳 [s]
+    gps_x: float              # GPS X coordinate [m]
+    gps_y: float              # GPS Y coordinate [m]
+    gps_theta: float          # GPS heading [rad]
+    imu_accel_x: float        # IMU X acceleration [m/s²]
+    imu_accel_y: float        # IMU Y acceleration [m/s²]
+    imu_omega: float          # IMU angular velocity [rad/s]
+    angles: np.ndarray        # Angle sensor data (8 sensors)
+    rope_lengths: np.ndarray  # Encoder data (4 sensors)
+    timestamp: float          # Timestamp [s]
 ```
 
 ### ControlTarget
 
-控制目标数据结构。
+Control target data structure.
 
 ```python
 @dataclass
 class ControlTarget:
-    mode: ControlMode                        # 控制模式
-    path_waypoints: Optional[List[PathWaypoint]]  # 路径点列表
-    target_velocity: Optional[float]        # 目标平移速度 [m/s]
-    manual_velocity_cmd: Optional[np.ndarray]  # 手动速度命令 [vx, vy]
-    manual_heading_cmd: Optional[float]     # 手动朝向命令 [omega]
+    mode: ControlMode                          # Control mode
+    path_waypoints: Optional[List[PathWaypoint]]  # Waypoint list
+    target_velocity: Optional[float]          # Target translation velocity [m/s]
+    manual_velocity_cmd: Optional[np.ndarray] # Manual velocity command [vx, vy]
+    manual_heading_cmd: Optional[float]        # Manual heading command [omega]
 ```
 
 ### ControlOutput
 
-控制输出数据结构。
+Control output data structure.
 
 ```python
 @dataclass
 class ControlOutput:
-    motor_torques: np.ndarray    # 电机扭矩 [N·m]
-    estimated_state: np.ndarray  # 估计状态
-    error_covariance: np.ndarray  # 误差协方差
-    rope_tensions: np.ndarray    # 绳索张力 [N]
-    timestamp: float              # 时间戳 [s]
+    motor_torques: np.ndarray     # Motor torques [N·m]
+    estimated_state: np.ndarray   # Estimated state
+    error_covariance: np.ndarray  # Error covariance
+    rope_tensions: np.ndarray     # Rope tensions [N]
+    timestamp: float              # Timestamp [s]
 ```
 
 ### PathWaypoint
 
-路径点数据结构。
+Waypoint data structure.
 
 ```python
 @dataclass
 class PathWaypoint:
-    x: float        # X坐标 [m]
-    y: float        # Y坐标 [m]
-    theta: float    # 朝向 [rad]
-    vx: float = 0.0  # X速度 [m/s]
-    vy: float = 0.0  # Y速度 [m/s]
-    omega: float = 0.0  # 角速度 [rad/s]
+    x: float        # X coordinate [m]
+    y: float        # Y coordinate [m]
+    theta: float    # Heading [rad]
+    vx: float = 0.0  # X velocity [m/s]
+    vy: float = 0.0  # Y velocity [m/s]
+    omega: float = 0.0  # Angular velocity [rad/s]
 ```
 
 ### ControllerStatus
 
-控制器状态。
+Controller status.
 
 ```python
 @dataclass
 class ControllerStatus:
-    is_running: bool              # 是否运行
-    current_mode: ControlMode     # 当前模式
-    position_error: float         # 位置误差 [m]
-    heading_error: float          # 朝向误差 [rad]
-    control_output_magnitude: float  # 控制输出幅值 [N]
+    is_running: bool               # Running status
+    current_mode: ControlMode      # Current mode
+    position_error: float          # Position error [m]
+    heading_error: float           # Heading error [rad]
+    control_output_magnitude: float  # Control output magnitude [N]
 ```
 
-## 通信协议
+## Communication Protocols
 
-### WebSocket协议
+### WebSocket Protocol
 
-#### 客户端 → 服务器
+#### Client → Server
 
 ```json
 {
@@ -387,17 +387,17 @@ class ControllerStatus:
 }
 ```
 
-**指令类型**:
-- `start`: 启动系统
-- `stop`: 停止系统
-- `set_mode`: 设置模式 (MANUAL/AUTO)
-- `set_target_velocity`: 设置目标速度
-- `load_path`: 加载路径
-- `manual_control`: 手动控制
-- `update_params`: 更新参数
-- `get_status`: 获取状态
+**Command Types**:
+- `start`: Start system
+- `stop`: Stop system
+- `set_mode`: Set mode (MANUAL/AUTO)
+- `set_target_velocity`: Set target velocity
+- `load_path`: Load path
+- `manual_control`: Manual control
+- `update_params`: Update parameters
+- `get_status`: Get status
 
-#### 服务器 → 客户端
+#### Server → Client
 
 ```json
 {
@@ -410,46 +410,46 @@ class ControllerStatus:
 }
 ```
 
-**消息类型**:
-- `response`: 响应客户端指令
-- `status`: 系统状态
-- `state`: 系统状态数据
-- `error`: 错误信息
-- `info`: 信息提示
+**Message Types**:
+- `response`: Response to client command
+- `status`: System status
+- `state`: System state data
+- `error`: Error message
+- `info`: Information message
 
-### ModbusTCP协议
+### ModbusTCP Protocol
 
-#### 输入寄存器 (只读, 40001-49999)
+#### Input Registers (Read-Only, 40001-49999)
 
-| 寄存器 | 数据类型 | 描述 |
-|--------|---------|------|
-| 40001-40006 | float32 | 船体状态 [x, y, theta, vx, vy, omega] |
-| 40007-40014 | float32 | 传感器原始数据 |
-| 40015-40022 | float32 | 滤波后数据 |
+| Register | Data Type | Description |
+|----------|-----------|-------------|
+| 40001-40006 | float32 | Vessel state [x, y, theta, vx, vy, omega] |
+| 40007-40014 | float32 | Raw sensor data |
+| 40015-40022 | float32 | Filtered data |
 
-#### 保持寄存器 (读写, 00001-09999)
+#### Holding Registers (Read/Write, 00001-09999)
 
-| 寄存器 | 数据类型 | 描述 |
-|--------|---------|------|
-| 00001-00004 | float32 | 电机扭矩 [T1, T2, T3, T4] |
-| 00005 | uint16 | 控制模式 |
-| 00006-00008 | float32 | 目标状态 |
+| Register | Data Type | Description |
+|----------|-----------|-------------|
+| 00001-00004 | float32 | Motor torques [T1, T2, T3, T4] |
+| 00005 | uint16 | Control mode |
+| 00006-00008 | float32 | Target state |
 
-## 示例代码
+## Example Code
 
-### 控制模块使用示例
+### Control Module Usage Example
 
 ```python
 import numpy as np
 from control.core.control_engine import ControlEngine
-from common.data_structs import ControlMode, SensorData, PathWaypoint, ControlTarget
+from common.utils.data_structs import ControlMode, SensorData, PathWaypoint, ControlTarget
 
-# 初始化控制API
+# Initialize control API
 control_engine = ControlEngine({})
 initial_state = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 control_engine.initialize(initial_state)
 
-# 创建传感器数据
+# Create sensor data
 sensor_data = SensorData(
     gps_x=0.0, gps_y=0.0, gps_theta=0.0,
     imu_accel_x=0.0, imu_accel_y=0.0, imu_omega=0.0,
@@ -457,7 +457,7 @@ sensor_data = SensorData(
     timestamp=0.0
 )
 
-# 创建控制目标
+# Create control target
 waypoints = [PathWaypoint(x=10.0, y=0.0, theta=0.0)]
 control_target = ControlTarget(
     mode=ControlMode.AUTO,
@@ -465,21 +465,21 @@ control_target = ControlTarget(
     target_velocity=0.5
 )
 
-# 计算控制输出
+# Compute control output
 control_output = control_engine.compute_control(sensor_data, control_target)
-print(f"电机扭矩: {control_output.motor_torques}")
+print(f"Motor torques: {control_output.motor_torques}")
 ```
 
-### 交互模块使用示例
+### Interaction Module Usage Example
 
 ```python
 from interaction.server.gateway import InteractionGateway
 from config import communication_params
 
-# 初始化网关
+# Initialize gateway
 gateway = InteractionGateway(communication_params.__dict__)
 
-# 处理客户端指令
+# Handle client command
 command = {
     "type": "command",
     "command": "start",
@@ -487,28 +487,28 @@ command = {
 }
 response = gateway.handle_client_command(command)
 
-# 获取系统状态
+# Get system status
 status = gateway.get_system_status()
-print(f"系统状态: {status}")
+print(f"System status: {status}")
 ```
 
-### 仿真模块使用示例
+### Simulation Module Usage Example
 
 ```python
 from simulation.modbus_server import SimulationModbusServer, SimulationConfig
 import numpy as np
 
-# 初始化仿真服务器
+# Initialize simulation server
 config = SimulationConfig()
 server = SimulationModbusServer(config, port=10502)
 
-# 设置初始状态
+# Set initial state
 initial_state = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 server.set_initial_state(initial_state)
 
-# 运行仿真
+# Run simulation
 for i in range(10):
     server.step()
     state = server.get_simulation_state()
-    print(f"步进 {i+1}: {state['vessel_state']}")
+    print(f"Step {i+1}: {state['vessel_state']}")
 ```

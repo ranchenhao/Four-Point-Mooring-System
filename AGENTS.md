@@ -1,103 +1,95 @@
 # AGENTS.md
 
 ## Project Overview
-Python-based marine simulation system for vessel 3-DOF positioning control simulation. Refactored into three independent modules: Control, Interaction, and Simulation.
+
+Python-based marine vessel 3-DOF positioning control simulation system. The system is designed with three independent modules: Control, Interaction, and Simulation.
 
 ## Essential Commands
 
 ### Module Execution
 ```bash
 # Start Interaction Server (Gateway)
-cd interaction/server
-python main.py                 # Start WebSocket + ModbusTCP gateway
+cd interaction/server && python main.py
 
 # Start Simulation Server
-cd simulation
-python main.py                 # Start ModbusTCP simulation server
+cd simulation && python main.py
 
 # Run Control Tests
-cd control
-python -m pytest tests/        # Run control module tests
+cd control && python -m pytest tests/
 ```
 
 ### Setup & Dependencies
 ```bash
-pip install numpy scipy matplotlib websockets pymodbus flask
+pip install -r requirements.txt
 ```
 
 ### Results Viewing
-- Interaction Server: http://localhost:8765 (Web UI)
+- Interaction Server: http://localhost:8000 (Web UI)
+- WebSocket: ws://localhost:8765
 - Simulation Server: ModbusTCP port 10502
 - Data Storage: SQLite database in data/supply_platform.db
 
 ## Critical Project Structure
 
-### Control Module (`control/`)
 ```
-control/
-├── core/                     # Core control algorithms
-│   ├── pid_controller.py     # PID controller
-│   ├── force_allocator.py    # Force allocation
-│   ├── path_tracker.py       # Path tracking logic (NEW)
-│   └── control_engine.py  # Controller engine
-├── dynamics/                 # Dynamics for control
-│   └── rope_model.py         # Rope tension model
-├── estimation/               # State estimation
-│   ├── eskf.py              # Error-state Kalman filter
-│   └── angle_filter.py      # Angle sensor filtering
-└── utils/                    # Common utilities
-    ├── rotation.py          # Rotation math
-    └── data_structs.py      # Data structures
-```
-
-### Interaction Module (`interaction/`)
-```
-interaction/
-├── server/                   # Interaction server
-│   ├── main.py              # Server entry point
-│   ├── gateway.py           # Main gateway
-│   ├── command_router.py    # Command routing
-│   ├── parameter_manager.py # Parameter management
-│   ├── control_loop.py      # Control loop thread
-│   ├── state_pusher.py      # State push thread
-│   ├── communication/       # Communication modules
-│   │   ├── websocket_server.py
-│   │   ├── modbus_client.py
-│   │   └── protocol.py
-│   └── database/            # Data storage
-│       └── time_series_db.py
-└── client/                  # Web client
-    ├── static/             # Static resources
-    ├── templates/          # HTML templates
-    └── js/                 # Frontend JavaScript
-```
-
-### Simulation Module (`simulation/`)
-```
-simulation/
-├── main.py                  # Simulation server entry point
-├── physics_engine.py        # Physics engine
-├── dynamics/               # Complete dynamics
-│   ├── vessel_dynamics.py  # Vessel dynamics
-│   └── rope_model.py       # Rope model
-├── sensors/                # Sensor simulation
-│   ├── gps_sim.py         # GPS simulation
-│   ├── imu_sim.py         # IMU simulation
-│   ├── angle_sensor_sim.py # Angle sensor simulation
-│   └── encoder_sim.py     # Encoder simulation
-├── environment/            # Environment disturbance
-│   └── disturbance.py     # Wind, wave, current
-└── modbus_server.py        # ModbusTCP server
-```
-
-### Config Module (`config/`)
-```
-config/
-├── vessel_params.py        # Vessel parameters
-├── sensor_params.py        # Sensor parameters
-├── controller_params.py    # Controller parameters
-├── communication_params.py # Communication parameters (NEW)
-└── database_params.py      # Database parameters (NEW)
+supply_platform/
+├── common/                      # Shared utilities
+│   ├── dynamics/              # Dynamics models
+│   │   ├── rope_model.py      # Rope tension model
+│   │   └── vessel_model.py    # Vessel dynamics model
+│   └── utils/                 # Common utilities
+│       ├── data_structs.py    # Data structures
+│       ├── rotation.py        # Rotation math
+│       ├── csv_logger.py      # CSV logging
+│       └── system_logger.py   # System logging
+├── config/                     # Configuration
+│   ├── vessel_params.py       # Vessel parameters
+│   ├── sensor_params.py       # Sensor parameters
+│   ├── controller_params.py   # Controller parameters
+│   ├── communication_params.py # Communication parameters
+│   └── database_params.py     # Database parameters
+├── control/                    # Control module
+│   ├── core/                  # Core control algorithms
+│   │   ├── control_engine.py  # Controller engine
+│   │   ├── pid_controller.py   # PID controller
+│   │   ├── force_allocator.py # Force allocation
+│   │   └── path_tracker.py    # Path tracking logic
+│   └── estimation/            # State estimation
+│       ├── eskf.py            # Error-state Kalman filter
+│       └── angle_filter.py    # Angle sensor filtering
+├── interaction/                # Interaction module
+│   ├── server/                # Server components
+│   │   ├── main.py           # Server entry point
+│   │   ├── gateway.py        # Main gateway
+│   │   ├── communication/     # Communication modules
+│   │   │   ├── websocket_server.py
+│   │   │   ├── modbus_client.py
+│   │   │   └── protocol.py
+│   │   └── database/         # Data storage
+│   │       └── time_series_db.py
+│   └── client/               # Web client
+│       ├── index.html        # Main HTML page
+│       ├── js/               # JavaScript modules
+│       ├── static/           # CSS and assets
+│       ├── templates/        # HTML templates
+│       └── README.md        # Client documentation
+├── simulation/                # Simulation module
+│   ├── main.py              # Simulation entry point
+│   ├── modbus_server.py    # ModbusTCP server
+│   ├── path_generator.py   # Path generation
+│   ├── path_tracking_sim.py # Path tracking simulation
+│   ├── sensors/             # Sensor simulation
+│   │   ├── gps.py          # GPS simulation
+│   │   ├── imu.py          # IMU simulation
+│   │   ├── angle_sensor.py # Angle sensor simulation
+│   │   └── encoder.py     # Encoder simulation
+│   └── environment/         # Environment disturbance
+├── scripts/                   # Shell scripts
+│   ├── start_server.sh     # Linux server startup
+│   ├── stop_server.bat     # Windows server stop
+│   ├── diagnose_network.sh  # Network diagnostics
+│   └── test_system.sh      # System test
+└── tests/                    # Unit tests
 ```
 
 ## Key Configuration
@@ -145,13 +137,14 @@ config/
 
 ## File Naming
 - Configuration: `{module}_params.py`
-- API interfaces: `{module}_api.py`
 - Protocol definitions: `protocol.py`
 - Database: `supply_platform.db`
 
 ## Dependencies
+See `requirements.txt`:
 - numpy: Numerical computations
 - scipy: Integration and optimization
+- matplotlib: Visualization
 - websockets: WebSocket communication
 - pymodbus: ModbusTCP communication
 - flask: Web server (optional)

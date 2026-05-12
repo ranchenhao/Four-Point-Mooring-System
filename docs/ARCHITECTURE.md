@@ -1,40 +1,40 @@
-# 架构设计文档
+# Architecture Design Document
 
-## 系统概述
+## System Overview
 
-海洋船舶3-DOF定位控制系统采用模块化架构设计，将系统划分为三个独立的模块：控制模块、交互模块和仿真模块。各模块通过明确定义的接口或协议通信，实现解耦设计。
+The Marine Vessel 3-DOF Positioning Control System uses modular architecture, dividing the system into three independent modules: Control Module, Interaction Module, and Simulation Module. Modules communicate through clearly defined interfaces or protocols to achieve decoupled design.
 
-## 架构目标
+## Architecture Goals
 
-1. **模块解耦**: 各模块独立开发、测试和部署
-2. **接口清晰**: 通过标准化的API实现模块间通信
-3. **易于扩展**: 支持仿真环境到实际硬件的无缝切换
-4. **代码复用**: 最大化复用现有控制算法
+1. **Module Decoupling**: Independent development, testing, and deployment
+2. **Clear Interfaces**: Standardized API communication between modules
+3. **Easy Extension**: Seamless switch from simulation environment to real hardware
+4. **Code Reuse**: Maximize reuse of existing control algorithms
 
-## 模块设计
+## Module Design
 
-### 1. 控制模块 (Control Module)
+### 1. Control Module
 
-**设计原则**: 纯逻辑计算，无硬件依赖
+**Design Principle**: Pure logic computation, no hardware dependencies
 
-**职责**:
-- 状态估计 (ESKF)
-- 路径追踪
-- PID控制
-- 力分配
-- 提供统一控制API
+**Responsibilities**:
+- State estimation (ESKF)
+- Path tracking
+- PID control
+- Force allocation
+- Unified control API
 
-**核心组件**:
+**Core Components**:
 ```
-ControlEngine (控制引擎)
+ControlEngine (Control Engine)
     ↓
-├── ESKF (状态估计)
-├── PathTracker (路径追踪)
-├── TripleDOFPIDController (PID控制)
-└── WeightedForceAllocator (力分配)
+├── ESKF (State Estimation)
+├── PathTracker (Path Tracking)
+├── TripleDOFPIDController (PID Control)
+└── WeightedForceAllocator (Force Allocation)
 ```
 
-**接口定义**:
+**Interface Definition**:
 ```python
 class ControlEngine:
     def initialize(initial_state: np.ndarray) -> None
@@ -45,39 +45,39 @@ class ControlEngine:
     def set_mode(mode: ControlMode) -> None
 ```
 
-**特性**:
-- 线程安全设计
-- 支持多线程环境调用
-- 无状态或仅维护最小内部状态
-- 不依赖硬件IO或网络通信
+**Features**:
+- Thread-safe design
+- Support for multi-threaded environment calls
+- Stateless or minimal internal state
+- No hardware I/O or network dependencies
 
-### 2. 交互模块 (Interaction Module)
+### 2. Interaction Module
 
-**设计原则**: 网关模式，仅做调度和转发
+**Design Principle**: Gateway mode, only for scheduling and forwarding
 
-**职责**:
-- WebSocket通信 (Web UI)
-- ModbusTCP通信 (仿真/PLC)
-- 控制循环调度 (10Hz)
-- 状态推送 (1Hz)
-- 参数管理
-- 数据持久化
-- 安全逻辑
+**Responsibilities**:
+- WebSocket communication (Web UI)
+- ModbusTCP communication (simulation/PLC)
+- Control loop scheduling (10Hz)
+- State push (1Hz)
+- Parameter management
+- Data persistence
+- Safety logic
 
-**核心组件**:
+**Core Components**:
 ```
-InteractionGateway (主网关)
+InteractionGateway (Main Gateway)
     ↓
 ├── Control Loop (10Hz)
-│   ├── Modbus Client (读传感器)
-│   ├── Control API调用
-│   ├── Modbus Client (写扭矩)
-│   └── 数据库存储
+│   ├── Modbus Client (read sensors)
+│   ├── Control API call
+│   ├── Modbus Client (write torque)
+│   └── Database storage
 └── State Pusher (1Hz)
-    └── WebSocket推送
+    └── WebSocket Push
 ```
 
-**接口定义**:
+**Interface Definition**:
 ```python
 class InteractionGateway:
     def start() -> None
@@ -87,38 +87,38 @@ class InteractionGateway:
     def update_parameters(params: Dict) -> bool
 ```
 
-**线程模型**:
-- 控制循环线程: 10Hz，高频率控制
-- 状态推送线程: 1Hz，降低网络负载
-- 主线程: 指令路由和调度
+**Thread Model**:
+- Control loop thread: 10Hz, high-frequency control
+- State push thread: 1Hz, reduced network load
+- Main thread: Command routing and scheduling
 
-### 3. 仿真模块 (Simulation Module)
+### 3. Simulation Module
 
-**设计原则**: 完整物理仿真，独立运行
+**Design Principle**: Complete physical simulation, independent operation
 
-**职责**:
-- 完整船体动力学仿真
-- 环境扰动 (风、浪、流)
-- 传感器数据生成
-- 传感器噪声注入
-- ModbusTCP服务器
+**Responsibilities**:
+- Complete vessel dynamics simulation
+- Environmental disturbances (wind, waves, current)
+- Sensor data generation
+- Sensor noise injection
+- ModbusTCP server
 
-**核心组件**:
+**Core Components**:
 ```
-SimulationModbusServer (Modbus服务器)
+SimulationModbusServer (Modbus Server)
     ↓
-Physics Engine (物理引擎)
+Physics Engine
     ↓
-├── Vessel Dynamics (船体动力学)
-├── Environment Disturbance (环境扰动)
-└── Sensor Simulation (传感器仿真)
+├── Vessel Dynamics
+├── Environment Disturbance
+└── Sensor Simulation
     ├── GPS
     ├── IMU
     ├── Angle Sensors
     └── Encoders
 ```
 
-**接口定义**:
+**Interface Definition**:
 ```python
 class SimulationModbusServer:
     def start() -> None
@@ -129,37 +129,37 @@ class SimulationModbusServer:
     def reset_simulation() -> None
 ```
 
-## 数据流向
+## Data Flow
 
-### 控制循环 (10Hz)
+### Control Loop (10Hz)
 
 ```
-1. Modbus Client读取寄存器 → SensorData
+1. Modbus Client reads registers → SensorData
 2. ControlEngine.compute_control(SensorData, Target) → ControlOutput
-3. Modbus Client写入寄存器 ← ControlOutput.motor_torques
-4. 数据库存储数据
+3. Modbus Client writes registers ← ControlOutput.motor_torques
+4. Database stores data
 ```
 
-### 状态推送 (1Hz)
+### State Push (1Hz)
 
 ```
 1. ControlEngine.get_controller_status() → ControllerStatus
 2. ControlEngine.get_internal_state() → Dict
-3. WebSocket Server推送 → Web客户端
+3. WebSocket Server push → Web client
 ```
 
-### 客户端通信 (事件驱动)
+### Client Communication (Event-Driven)
 
 ```
-Web UI → WebSocket → 指令路由 → 控制循环/参数更新
-Web UI ← WebSocket ← 状态推送 ← 仿真数据
+Web UI → WebSocket → Command routing → Control loop / Parameter update
+Web UI ← WebSocket ← State push ← Simulation data
 ```
 
-## 通信协议
+## Communication Protocols
 
-### WebSocket协议 (JSON格式)
+### WebSocket Protocol (JSON Format)
 
-**客户端 → 服务器**:
+**Client → Server**:
 ```json
 {
   "type": "command",
@@ -168,7 +168,7 @@ Web UI ← WebSocket ← 状态推送 ← 仿真数据
 }
 ```
 
-**服务器 → 客户端**:
+**Server → Client**:
 ```json
 {
   "type": "response|status|state|error",
@@ -177,33 +177,33 @@ Web UI ← WebSocket ← 状态推送 ← 仿真数据
 }
 ```
 
-### ModbusTCP协议
+### ModbusTCP Protocol
 
-**输入寄存器 (只读)**:
-- 40001-40006: 船体状态 [x, y, θ, vx, vy, ωθ]
-- 40007-40014: 传感器原始数据
-- 40015-40022: 滤波后数据
+**Input Registers (Read-Only)**:
+- 40001-40006: Vessel state [x, y, θ, vx, vy, ωθ]
+- 40007-40014: Raw sensor data
+- 40015-40022: Filtered data
 
-**保持寄存器 (读写)**:
-- 00001-00004: 电机扭矩 [T1, T2, T3, T4]
-- 00005: 控制模式
-- 00006-00008: 目标状态
+**Holding Registers (Read/Write)**:
+- 00001-00004: Motor torque [T1, T2, T3, T4]
+- 00005: Control mode
+- 00006-00008: Target state
 
-## 配置管理
+## Configuration Management
 
-所有系统参数集中在`config/`目录中，使用Python类管理:
+All system parameters are centralized in `config/` directory using Python classes:
 
-- `vessel_params.py`: 船体物理参数
-- `sensor_params.py`: 传感器参数
-- `controller_params.py`: 控制器参数
-- `communication_params.py`: 通信参数
-- `database_params.py`: 数据库参数
+- `vessel_params.py`: Vessel physical parameters
+- `sensor_params.py`: Sensor parameters
+- `controller_params.py`: Controller parameters
+- `communication_params.py`: Communication parameters
+- `database_params.py`: Database parameters
 
-## 数据持久化
+## Data Persistence
 
-### SQLite数据库
+### SQLite Database
 
-**表结构**:
+**Table Structure**:
 ```sql
 CREATE TABLE sensor_data (
     timestamp REAL,
@@ -225,111 +225,111 @@ CREATE TABLE control_output (
 );
 ```
 
-**数据保留策略**:
-- 默认保留30天
-- 支持自动备份
-- 可配置最大文件大小
+**Data Retention Policy**:
+- Default 30-day retention
+- Automatic backup support
+- Configurable maximum file size
 
-## 线程安全
+## Thread Safety
 
-### 控制模块
-- 所有方法设计为可重入
-- 内部状态使用锁保护
-- 支持多线程并发调用
+### Control Module
+- All methods designed to be reentrant
+- Internal state protected by locks
+- Support for multi-threaded concurrent calls
 
-### 交互模块
-- 控制循环和状态推送线程独立
-- 共享数据使用锁保护
-- 避免死锁设计
+### Interaction Module
+- Control loop and state push threads are independent
+- Shared data protected by locks
+- Deadlock-avoidance design
 
-### 仿真模块
-- 仿真引擎单线程运行
-- Modbus寄存器访问线程安全
-- 状态获取使用读写锁
+### Simulation Module
+- Simulation engine runs single-threaded
+- Modbus register access is thread-safe
+- State access uses read-write locks
 
-## 扩展性设计
+## Extension Design
 
-### 支持真实硬件
+### Support for Real Hardware
 
-通过替换仿真模块为真实PLC即可实现实际运行:
+Simply replace the simulation module with a real PLC:
 
 ```python
-# 仿真环境
+# Simulation environment
 simulation_server = SimulationModbusServer(config, port=10502)
 
-# 真实硬件
+# Real hardware
 modbus_client = ModbusTCPClient(host='192.168.1.100', port=10502)
 ```
 
-### 控制算法扩展
+### Control Algorithm Extension
 
-通过实现新的控制器类并集成到`ControlEngine`中:
+Implement new controller class and integrate into `ControlEngine`:
 
 ```python
 class NewController:
     def update(self, state, target) -> np.ndarray:
-        # 新控制算法
+        # New control algorithm
         pass
 
-# 集成到控制引擎
+# Integrate into control engine
 control_engine.add_controller(NewController())
 ```
 
-## 性能优化
+## Performance Optimization
 
-### 控制循环 (10Hz)
-- 最小化锁持有时间
-- 预分配内存
-- 避免频繁的内存分配/释放
+### Control Loop (10Hz)
+- Minimize lock hold time
+- Pre-allocate memory
+- Avoid frequent memory allocation/deallocation
 
-### 状态推送 (1Hz)
-- 批量处理数据
-- 压缩JSON消息
-- 使用高效序列化
+### State Push (1Hz)
+- Batch process data
+- Compress JSON messages
+- Use efficient serialization
 
-### 仿真步进 (10Hz)
-- 使用NumPy向量化计算
-- 避免Python循环
-- 缓存计算结果
+### Simulation Step (10Hz)
+- Use NumPy vectorized computation
+- Avoid Python loops
+- Cache computation results
 
-## 测试策略
+## Testing Strategy
 
-### 单元测试
-- 控制模块: 测试各个控制算法
-- 交互模块: 测试指令路由和参数管理
-- 仿真模块: 测试物理引擎和传感器仿真
+### Unit Tests
+- Control module: Test each control algorithm
+- Interaction module: Test command routing and parameter management
+- Simulation module: Test physics engine and sensor simulation
 
-### 集成测试
-- 控制循环端到端测试
-- WebSocket通信测试
-- ModbusTCP通信测试
+### Integration Tests
+- Control loop end-to-end test
+- WebSocket communication test
+- ModbusTCP communication test
 
-### 性能测试
-- 控制循环频率测试
-- 状态推送延迟测试
-- 仿真步进时间测试
+### Performance Tests
+- Control loop frequency test
+- State push latency test
+- Simulation step time test
 
-## 故障处理
+## Fault Handling
 
-### 通信断连
-- WebSocket: 自动重连机制
-- ModbusTCP: 超时重试
-- 超时保护: 停止控制输出
+### Communication Disconnection
+- WebSocket: Auto-reconnect mechanism
+- ModbusTCP: Timeout retry
+- Timeout protection: Stop control output
 
-### 数据异常
-- 传感器数据校验
-- 控制输出限幅
-- 异常状态报警
+### Data Anomaly
+- Sensor data validation
+- Control output limiting
+- Abnormal state alarm
 
-### 系统恢复
-- 模块独立重启
-- 状态持久化
-- 参数恢复机制
+### System Recovery
+- Independent module restart
+- State persistence
+- Parameter recovery mechanism
 
-## 未来扩展
+## Future Extensions
 
-1. **MPC控制**: 添加模型预测控制器
-2. **自适应控制**: 实现参数自适应调整
-3. **多船协同**: 支持多船协同定位
-4. **云端监控**: 实现远程监控和数据分析
-5. **机器学习**: 引入强化学习优化控制策略
+1. **MPC Control**: Add model predictive controller
+2. **Adaptive Control**: Implement parameter adaptive adjustment
+3. **Multi-Vessel Coordination**: Support multi-vessel coordinated positioning
+4. **Cloud Monitoring**: Implement remote monitoring and data analysis
+5. **Machine Learning**: Introduce reinforcement learning for control strategy optimization

@@ -1,154 +1,138 @@
-# 海洋船舶3-DOF定位控制系统
+# Marine Vessel 3-DOF Positioning Control System
 
-基于Python的海洋船舶三自由度定位控制系统，采用模块化架构设计，支持仿真和实际硬件运行。
+A Python-based marine vessel three-degree-of-freedom positioning control system with modular architecture, supporting both simulation and real hardware operation.
 
-## 系统架构
+## System Architecture
 
-系统由三个独立模块组成：
+The system consists of three independent modules:
 
-### 1. 控制模块 (Control Module)
-纯逻辑计算模块，提供定位控制算法，不依赖硬件IO或网络通信。
+### 1. Control Module
+Pure logic computation module providing positioning control algorithms without hardware I/O or network dependencies.
 
-**核心功能：**
-- 状态估计 (ESKF误差状态卡尔曼滤波器)
-- 路径追踪算法
-- PID三自由度控制器
-- 力分配算法
-- 角度传感器滤波
+**Core Features:**
+- State estimation (ESKF - Error-State Kalman Filter)
+- Path tracking algorithm
+- PID 3-DOF controller
+- Force allocation
+- Angle sensor filtering
 
-### 2. 交互模块 (Interaction Module)
-网关和调度模块，负责通信、参数管理和安全逻辑。
+### 2. Interaction Module
+Gateway and scheduling module responsible for communication, parameter management, and safety logic.
 
-**核心功能：**
-- WebSocket服务器 (Web UI通信)
-- ModbusTCP客户端 (与仿真/PLC通信)
-- 双线程控制循环 (10Hz控制 + 1Hz状态推送)
-- 时序数据库 (SQLite数据存储)
-- 参数在线调整
+**Core Features:**
+- WebSocket server (Web UI communication)
+- ModbusTCP client (communication with simulation/PLC)
+- Dual-thread control loop (10Hz control + 1Hz state push)
+- Time-series database (SQLite data storage)
+- Online parameter adjustment
 
-### 3. 仿真模块 (Simulation Module)
-物理环境仿真模块，提供完整的动力学模型和传感器仿真。
+### 3. Simulation Module
+Physical environment simulation module providing complete dynamics models and sensor simulation.
 
-**核心功能：**
-- 完整船体动力学仿真
-- 环境扰动 (风、浪、流)
-- 传感器数据生成 (GPS、IMU、角度、编码器)
-- 传感器噪声注入
-- ModbusTCP服务器接口
+**Core Features:**
+- Complete vessel dynamics simulation
+- Environmental disturbances (wind, waves, current)
+- Sensor data generation (GPS, IMU, angle sensors, encoders)
+- Sensor noise injection
+- ModbusTCP server interface
 
-## 快速开始
+## Quick Start
 
-### 安装依赖
+### Install Dependencies
 
 ```bash
-pip install numpy scipy matplotlib websockets pymodbus flask
+pip install -r requirements.txt
 ```
 
-### 启动系统
+### Start System
 
-#### Windows/WSL环境 (推荐)
+#### Linux/WSL Environment
 
-1. **一键启动** (最简单):
-   ```
-   双击运行: scripts\quick_start.bat
-   ```
-   或者在命令提示符中:
-   ```cmd
-   scripts\quick_start.bat
-   ```
-
-2. **详细启动** (带日志):
-   ```cmd
-   scripts\start_server.bat
-   ```
-
-3. **停止服务**:
-   ```cmd
-   scripts\stop_server.bat
-   ```
-
-4. **网络诊断** (如果遇到连接问题):
-   ```cmd
-   scripts\diagnose_network.bat
-   ```
-
-启动后，在Windows浏览器中访问: `http://localhost:8000`
-
-#### Linux/WSL环境
-
-1. **一键启动**:
+1. **One-click startup:**
    ```bash
    bash scripts/start_server.sh
    ```
 
-2. **停止服务**:
+2. **Stop services:**
    ```bash
-   # 按 Ctrl+C 或运行
+   # Press Ctrl+C or run
    pkill -f "start_server.sh"
    ```
 
-3. **网络诊断**:
+3. **Network diagnostics:**
    ```bash
    bash scripts/diagnose_network.sh
    ```
 
-启动后，在浏览器中访问: `http://localhost:8000`
+Access in browser: `http://localhost:8000`
 
-#### 手动启动 (逐模块)
+#### Windows Environment
 
-**1. 启动仿真服务器:**
+1. **Quick start:**
+   ```
+   Double-click: scripts\quick_start.bat
+   ```
+
+2. **Detailed startup:**
+   ```cmd
+   scripts\start_server.bat
+   ```
+
+3. **Stop services:**
+   ```cmd
+   scripts\stop_server.bat
+   ```
+
+#### Manual Startup (Per Module)
+
+**1. Start Simulation Server:**
 
 ```bash
 cd simulation
 python main.py
 ```
 
-仿真服务器将在ModbusTCP端口10502上运行。
+Simulation server runs on ModbusTCP port 10502.
 
-**2. 启动交互服务器:**
+**2. Start Interaction Server:**
 
 ```bash
 cd interaction/server
 python main.py
 ```
 
-交互服务器将在以下地址运行：
-- WebSocket服务器: `ws://localhost:8765`
-- Web UI HTTP服务器: `http://localhost:8000`
+Interaction server runs on:
+- WebSocket server: `ws://localhost:8765`
+- Web UI HTTP server: `http://localhost:8000`
 
-**3. 访问Web界面:**
+**3. Access Web Interface:**
 
-```bash
-cd interaction/client
-python -m http.server 8000
-```
+In browser, open: `http://localhost:8000`
 
-然后在浏览器中访问: `http://localhost:8000`
-
-### 测试控制模块
+### Test Control Module
 
 ```bash
 cd control
 python -m pytest tests/
 ```
 
-## 系统使用
+## System Usage
 
-### 自动模式
+### Auto Mode
 
-1. 在Web UI中切换到"自动"模式
-2. 上传路径文件 (JSON格式)
-3. 设置目标平移速度
-4. 点击"启动"按钮
+1. Switch to "Auto" mode in Web UI
+2. Upload path file (JSON format)
+3. Set target translation velocity
+4. Click "Start" button
 
-### 手动模式
+### Manual Mode
 
-1. 在Web UI中切换到"手动"模式
-2. 使用二轴摇杆控制平移速度
-3. 使用单轴摇杆控制朝向
-4. 点击"启动"按钮
+1. Switch to "Manual" mode in Web UI
+2. Use dual-axis joystick for translation velocity control
+3. Use single-axis joystick for heading control
+4. Click "Start" button
 
-## 路径文件格式
+## Path File Format
 
 ```json
 {
@@ -173,81 +157,84 @@ python -m pytest tests/
 }
 ```
 
-## 数据存储
+## Data Storage
 
-传感器原始数据和控制输出将自动保存到SQLite数据库：
-- 数据库位置: `data/supply_platform.db`
-- 数据保留期: 30天 (可配置)
+Sensor raw data and control outputs are automatically saved to SQLite database:
+- Database location: `data/supply_platform.db`
+- Data retention: 30 days (configurable)
 
-## 配置说明
+## Configuration
 
-所有系统参数集中在`config/`目录中：
+All system parameters are centralized in `config/` directory:
 
-- `vessel_params.py`: 船体物理参数
-- `sensor_params.py`: 传感器参数
-- `controller_params.py`: 控制器参数
-- `communication_params.py`: 通信参数
-- `database_params.py`: 数据库参数
+- `vessel_params.py`: Vessel physical parameters
+- `sensor_params.py`: Sensor parameters
+- `controller_params.py`: Controller parameters
+- `communication_params.py`: Communication parameters
+- `database_params.py`: Database parameters
 
-## 项目结构
+## Project Structure
 
 ```
 supply_platform/
-├── control/                    # 控制模块
-│   ├── core/                   # 核心算法
-│   ├── estimation/             # 状态估计
-│   ├── dynamics/               # 动力学模型
-│   ├── utils/                  # 工具函数
-│   └── interface/              # 对外接口
-├── interaction/                # 交互模块
-│   ├── server/                 # 服务器
-│   │   ├── communication/      # 通信模块
-│   │   └── database/           # 数据库
-│   └── client/                 # Web客户端
-├── simulation/                 # 仿真模块
-│   ├── dynamics/               # 完整动力学
-│   ├── sensors/                # 传感器仿真
-│   ├── environment/            # 环境扰动
-│   └── modbus_server.py        # Modbus服务器
-└── config/                     # 配置管理
+├── common/                    # Shared utilities
+│   ├── dynamics/              # Dynamics models
+│   └── utils/                 # Utility functions
+├── config/                    # Configuration management
+├── control/                   # Control module
+│   ├── core/                  # Core algorithms
+│   └── estimation/           # State estimation
+├── interaction/               # Interaction module
+│   ├── server/               # Server components
+│   │   ├── communication/    # Communication modules
+│   │   └── database/        # Database
+│   └── client/               # Web client
+├── simulation/               # Simulation module
+│   ├── sensors/             # Sensor simulation
+│   └── environment/         # Environment disturbance
+├── scripts/                  # Shell scripts
+└── tests/                   # Unit tests
 ```
 
-## 技术栈
+## Technology Stack
 
-- **数值计算**: NumPy, SciPy
-- **网络通信**: WebSockets, ModbusTCP
-- **Web服务**: Flask
-- **数据存储**: SQLite
-- **可视化**: Matplotlib
+- **Numerical Computing**: NumPy, SciPy
+- **Network Communication**: WebSockets, ModbusTCP
+- **Web Service**: Flask
+- **Data Storage**: SQLite
+- **Visualization**: Matplotlib
 
-## 架构原则
+## Architecture Principles
 
-### 控制模块
-- 纯逻辑计算，无IO依赖
-- 线程安全API设计
-- 最小化内部状态
+### Control Module
+- Pure logic computation, no I/O dependencies
+- Thread-safe API design
+- Minimal internal state
 
-### 交互模块
-- 网关模式，仅做调度
-- 双线程模型 (控制循环 + 状态推送)
-- 参数管理和安全逻辑
+### Interaction Module
+- Gateway mode, only for scheduling
+- Dual-thread model (control loop + state push)
+- Parameter management and safety logic
 
-### 仿真模块
-- 完整物理动力学
-- ModbusTCP服务器接口
-- 传感器噪声注入
-- 独立运行
+### Simulation Module
+- Complete physical dynamics
+- ModbusTCP server interface
+- Sensor noise injection
+- Independent operation
 
-## 文档
+## Documentation
 
-- [AGENTS.md](AGENTS.md) - 开发者指南
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - 架构设计文档
-- [docs/API_REFERENCE.md](docs/API_REFERENCE.md) - API参考文档
+- [AGENTS.md](AGENTS.md) - Developer guide
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) - Architecture design
+- [docs/API_REFERENCE.md](docs/API_REFERENCE.md) - API reference
+- [docs/WEB_UI_IMPLEMENTATION.md](docs/WEB_UI_IMPLEMENTATION.md) - Web UI implementation
+- [docs/WSL_SETUP.md](docs/WSL_SETUP.md) - WSL setup guide
+- [interaction/client/README.md](interaction/client/README.md) - Web client usage
 
-## 许可证
+## License
 
-本项目采用MIT许可证。
+This project uses MIT license.
 
-## 贡献
+## Contributing
 
-欢迎提交Issue和Pull Request！
+Issues and Pull Requests are welcome!

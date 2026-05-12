@@ -1,217 +1,217 @@
-# Windows/WSL 环境使用指南
+# Windows/WSL Environment Usage Guide
 
-本指南专门针对在Windows系统上使用WSL运行海洋船舶3-DOF定位控制系统。
+This guide is specifically for running the Marine Vessel 3-DOF Positioning Control System on Windows using WSL.
 
-## 系统要求
+## System Requirements
 
 - Windows 10/11
-- WSL2 (推荐版本 2.0.0+)
+- WSL2 (Recommended version 2.0.0+)
 - Ubuntu 20.04/22.04
 - Python 3.8+
-- 现代浏览器 (Chrome/Edge/Firefox)
+- Modern browser (Chrome/Edge/Firefox)
 
-## 快速启动
+## Quick Start
 
-### 方法1: 一键启动 (推荐)
+### Method 1: One-Click Start (Recommended)
 
-1. 在文件资源管理器中导航到项目目录
-2. 双击 `scripts\quick_start.bat`
-3. 等待服务启动，浏览器会自动打开
+1. In File Explorer, navigate to project directory
+2. Double-click `scripts\quick_start.bat`
+3. Wait for services to start, browser will open automatically
 
-### 方法2: 命令行启动
+### Method 2: Command Line Start
 
 ```cmd
 cd C:\path\to\supply_platform
 scripts\start_server.bat
 ```
 
-### 方法3: WSL中启动
+### Method 3: Start in WSL
 
 ```bash
 cd /home/ubuntu/Documents/supply_platform
 bash scripts/start_server.sh
 ```
 
-## 服务端口说明
+## Service Port Description
 
-系统使用以下端口：
+The system uses the following ports:
 
-| 端口 | 服务 | 用途 |
-|------|------|------|
-| 8000 | HTTP | Web UI界面 |
-| 8765 | WebSocket | 实时通信 |
-| 10502 | ModbusTCP | 仿真服务 |
+| Port | Service | Purpose |
+|------|---------|---------|
+| 8000 | HTTP | Web UI |
+| 8765 | WebSocket | Real-time communication |
+| 10502 | ModbusTCP | Simulation service |
 
-## 访问方式
+## Access Methods
 
-### 在Windows浏览器中访问
+### Access in Windows Browser
 
-**主要方式 (推荐):**
+**Primary Method (Recommended):**
 ```
 http://localhost:8000
 ```
 
-**备用方式 (如果localhost不可用):**
+**Alternative Method (if localhost unavailable):**
 ```bash
-# 获取WSL IP地址
+# Get WSL IP address
 wsl hostname -I
 
-# 然后访问 (假设IP为172.18.252.184)
+# Then access (assuming IP is 172.18.252.184)
 http://172.18.252.184:8000
 ```
 
-### WebSocket连接
+### WebSocket Connection
 
-系统会自动检测最佳连接地址，支持：
+The system automatically detects the best connection address, supporting:
 
-- `ws://localhost:8765` (本地连接)
-- `ws://<WSL_IP>:8765` (IP地址连接)
+- `ws://localhost:8765` (local connection)
+- `ws://<WSL_IP>:8765` (IP address connection)
 
-## 常见问题
+## Common Issues
 
-### 1. 浏览器显示"未连接"
+### 1. Browser Shows "Not Connected"
 
-**可能原因:**
-- 服务未完全启动
-- WSL2 localhost转发问题
-- 防火墙阻止
+**Possible Causes:**
+- Services not fully started
+- WSL2 localhost forwarding issue
+- Firewall blocking
 
-**解决方法:**
+**Solution:**
 ```cmd
-# 运行诊断工具
+# Run diagnostics tool
 scripts\diagnose_network.bat
 ```
 
-### 2. 服务启动后无法访问
+### 2. Cannot Access After Service Starts
 
-**检查步骤:**
+**Check Steps:**
 
-1. **验证服务运行:**
+1. **Verify services are running:**
    ```cmd
-   # 检查端口占用
+   # Check port usage
    netstat -ano | findstr ":8000"
    netstat -ano | findstr ":8765"
    ```
 
-2. **重启WSL:**
+2. **Restart WSL:**
    ```cmd
    wsl --shutdown
-   # 然后重新启动WSL并运行启动脚本
+   # Then restart WSL and run startup script
    ```
 
-3. **检查WSL网络:**
+3. **Check WSL network:**
    ```bash
-   # 在WSL中运行
+   # Run in WSL
    hostname -I
    curl http://localhost:8000
    ```
 
-### 3. 端口已被占用
+### 3. Port Already in Use
 
-**解决方法:**
+**Solution:**
 
 ```cmd
-# 停止现有服务
+# Stop existing services
 scripts\stop_server.bat
 
-# 手动终止占用端口的进程
+# Manually terminate process using port
 netstat -ano | findstr ":8000"
-taskkill /PID <进程ID> /F
+taskkill /PID <ProcessID> /F
 ```
 
-### 4. WSL2 localhost转发问题
+### 4. WSL2 localhost Forwarding Issue
 
-**症状:**
-- WSL内服务正常，Windows无法访问
-- 诊断显示端口监听但无法连接
+**Symptoms:**
+- Services work inside WSL, but Windows cannot access
+- Diagnostics show port listening but cannot connect
 
-**解决方法:**
+**Solution:**
 
-1. **检查WSL配置:**
-   在Windows中创建或编辑 `%USERPROFILE%\.wslconfig`:
+1. **Check WSL configuration:**
+   Create or edit `%USERPROFILE%\.wslconfig` in Windows:
    ```ini
    [wsl2]
    localhostForwarding=true
    ```
 
-2. **重启WSL:**
+2. **Restart WSL:**
    ```cmd
    wsl --shutdown
    ```
 
-3. **防火墙设置:**
-   - Windows防火墙允许WSL端口
-   - 或临时关闭防火墙测试
+3. **Firewall Settings:**
+   - Allow Windows Firewall for WSL ports
+   - Or temporarily disable firewall for testing
 
-## 网络诊断工具
+## Network Diagnostics Tool
 
-### Windows诊断
+### Windows Diagnostics
 
 ```cmd
 scripts\diagnose_network.bat
 ```
 
-输出包括:
-- WSL环境检查
-- 端口占用状态
-- 服务连接测试
-- 综合问题诊断
+Output includes:
+- WSL environment check
+- Port usage status
+- Service connection test
+- Comprehensive issue diagnosis
 
-### WSL内部诊断
+### WSL Internal Diagnostics
 
 ```bash
 bash scripts/diagnose_network.sh
 ```
 
-输出包括:
-- WSL网络接口状态
-- 进程运行状态
-- 内部连接测试
-- 日志文件检查
+Output includes:
+- WSL network interface status
+- Process running status
+- Internal connection test
+- Log file check
 
-## 高级配置
+## Advanced Configuration
 
-### 修改端口
+### Modify Ports
 
-编辑 `config/communication_params.py`:
+Edit `config/communication_params.py`:
 
 ```python
 class CommunicationParams:
     def __init__(self):
         self.websocket_host = '0.0.0.0'
-        self.websocket_port = 8765      # 修改WebSocket端口
+        self.websocket_port = 8765      # Modify WebSocket port
         self.modbus_host = 'localhost'
-        self.modbus_port = 10502          # 修改Modbus端口
+        self.modbus_port = 10502          # Modify Modbus port
 ```
 
-### 跨网络访问
+### Cross-Network Access
 
-如需从其他设备访问：
+To access from other devices:
 
-1. **修改绑定地址:**
+1. **Modify binding address:**
    ```python
    # config/communication_params.py
-   self.websocket_host = '0.0.0.0'  # 已经是默认值
+   self.websocket_host = '0.0.0.0'  # Already default
    ```
 
-2. **配置Windows防火墙:**
-   - 允许端口8000, 8765, 502的入站连接
-   - 或添加防火墙规则
+2. **Configure Windows Firewall:**
+   - Allow inbound connections for ports 8000, 8765, 502
+   - Or add firewall rules
 
-3. **使用WSL IP访问:**
+3. **Use WSL IP for access:**
    ```bash
-   # 获取WSL IP
+   # Get WSL IP
    hostname -I
-   # 从其他设备访问 http://<WSL_IP>:8000
+   # Access from other devices: http://<WSL_IP>:8000
    ```
 
-## 性能优化
+## Performance Optimization
 
-### 减少WSL启动时间
+### Reduce WSL Startup Time
 
-1. **保持WSL运行:** 避免频繁关闭WSL
-2. **使用WSL2:** 相比WSL1有更好性能
-3. **调整资源分配:**
+1. **Keep WSL running:** Avoid frequently shutting down WSL
+2. **Use WSL2:** Better performance than WSL1
+3. **Adjust resource allocation:**
    ```ini
    # %USERPROFILE%\.wslconfig
    [wsl2]
@@ -220,126 +220,126 @@ class CommunicationParams:
    swap=2GB
    ```
 
-### 优化浏览器性能
+### Optimize Browser Performance
 
-- 使用Chrome或Edge (推荐)
-- 关闭不必要的浏览器扩展
-- 使用硬件加速
+- Use Chrome or Edge (recommended)
+- Close unnecessary browser extensions
+- Enable hardware acceleration
 
-## 开发调试
+## Development Debugging
 
-### 查看日志
+### View Logs
 
-**服务日志:**
+**Service Logs:**
 ```bash
-# 在WSL中查看服务输出
-# 服务日志会直接显示在启动终端中
+# View service output in WSL
+# Service logs are displayed directly in startup terminal
 ```
 
-**数据库日志:**
+**Database Logs:**
 ```bash
-# SQLite数据库位置
+# SQLite database location
 ls -lh data/supply_platform.db
 ```
 
-### 调试模式
+### Debug Mode
 
-**启动详细日志:**
+**Enable detailed logging:**
 
-修改 `scripts/start_server.sh`:
+Modify `scripts/start_server.sh`:
 ```bash
-# 添加调试标志
+# Add debug flags
 export PYTHONUNBUFFERED=1
 export DEBUG=1
 ```
 
-**浏览器开发者工具:**
-- F12 打开开发者工具
-- 查看 Console 标签页的WebSocket连接日志
-- 查看 Network 标签页的请求状态
+**Browser Developer Tools:**
+- F12 to open developer tools
+- Check Console tab for WebSocket connection logs
+- Check Network tab for request status
 
-## 故障恢复
+## Fault Recovery
 
-### 完全重置
+### Complete Reset
 
-如果遇到严重问题，执行完全重置：
+For serious issues, perform complete reset:
 
 ```cmd
-# 1. 停止所有服务
+# 1. Stop all services
 scripts\stop_server.bat
 
-# 2. 重启WSL
+# 2. Restart WSL
 wsl --shutdown
 
-# 3. 清理临时文件 (在WSL中)
+# 3. Clean temporary files (in WSL)
 cd /home/ubuntu/Documents/supply_platform
 rm -rf data/*.db
 mkdir -p data
 
-# 4. 重新启动
+# 4. Restart
 scripts\start_server.bat
 ```
 
-### 服务崩溃自动恢复
+### Automatic Service Crash Recovery
 
-启动脚本已经包含自动恢复功能：
-- 每5秒检查服务状态
-- 发现崩溃自动重启
-- 无需手动干预
+Startup script already includes auto-recovery:
+- Check service status every 5 seconds
+- Auto-restart on crash
+- No manual intervention needed
 
-## 文件路径映射
+## File Path Mapping
 
-### Windows到WSL路径
+### Windows to WSL Path
 
 ```
-Windows路径: C:\Users\YourName\Documents\supply_platform
-WSL路径:    /mnt/c/Users/YourName/Documents/supply_platform
-项目路径:   /home/ubuntu/Documents/supply_platform
+Windows path: C:\Users\YourName\Documents\supply_platform
+WSL path:    /mnt/c/Users/YourName/Documents/supply_platform
+Project path:   /home/ubuntu/Documents/supply_platform
 ```
 
-### 推荐的项目位置
+### Recommended Project Location
 
-为了避免路径问题，建议将项目放在用户主目录:
+To avoid path issues, place project in user home directory:
 
 ```
 Windows: C:\Users\YourName\Documents\supply_platform
 WSL:     /home/ubuntu/Documents/supply_platform
 ```
 
-## 更新和维护
+## Updates and Maintenance
 
-### 更新系统依赖
+### Update System Dependencies
 
 ```bash
-# 更新Python包
+# Update Python packages
 pip install --upgrade numpy scipy matplotlib websockets pymodbus flask
 
-# 更新系统包
+# Update system packages
 sudo apt update
 sudo apt upgrade
 ```
 
-### 备份数据
+### Backup Data
 
 ```bash
-# 备份数据库
+# Backup database
 cp data/supply_platform.db data/supply_platform_backup.db
 
-# 备份配置
+# Backup configuration
 cp -r config/ config_backup/
 ```
 
-## 技术支持
+## Technical Support
 
-如果遇到本指南未涵盖的问题：
+If you encounter issues not covered in this guide:
 
-1. 运行诊断工具收集信息
-2. 检查浏览器控制台错误
-3. 查看服务终端日志
-4. 提交Issue并附上诊断结果
+1. Run diagnostics tool to collect information
+2. Check browser console for errors
+3. View service terminal logs
+4. Submit Issue with diagnostics results
 
-## 附加资源
+## Additional Resources
 
-- [主README.md](../README.md) - 项目总体说明
-- [AGENTS.md](../AGENTS.md) - 开发者指南
-- [interaction/client/README.md](../interaction/client/README.md) - Web UI详细说明
+- [Main README.md](../README.md) - Project overview
+- [AGENTS.md](../AGENTS.md) - Developer guide
+- [interaction/client/README.md](../interaction/client/README.md) - Web UI detailed guide
